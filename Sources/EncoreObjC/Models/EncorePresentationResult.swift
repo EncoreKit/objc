@@ -26,6 +26,12 @@ public final class EncorePresentationResult: NSObject {
     /// The claimed offer's advertiser name, when an offer was claimed.
     @objc public let advertiserName: String?
 
+    /// The claimed offer's id, when an offer was claimed.
+    @objc public let offerId: String?
+
+    /// The claim's transaction id, when the claim has one. Keep it: it carries the attribution.
+    @objc public let transactionId: String?
+
     /// Always nil with EncoreKit 2.x: the presentation result no longer carries
     /// an entitlement. Check one with `-[EncoreClient isActive:scope:completion:]`.
     @available(*, deprecated, message: "Always nil with EncoreKit 2.x. Use -[EncoreClient isActive:scope:completion:].")
@@ -84,6 +90,8 @@ public final class EncorePresentationResult: NSObject {
         self.isVerified = verified
         self.campaignId = claim?.campaignId
         self.advertiserName = claim?.advertiserName
+        self.offerId = claim?.offerId
+        self.transactionId = claim?.transactionId
         self.error = error
         super.init()
     }

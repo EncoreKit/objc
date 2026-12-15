@@ -47,6 +47,11 @@
     XCTAssertEqual(EncorePresentationKindError,      2);
 }
 
+- (void)testUseCaseRawValues {
+    XCTAssertEqual(EncoreUseCaseReduceChurn, 0);
+    XCTAssertEqual(EncoreUseCaseRewardUsers, 1);
+}
+
 - (void)testPurchaseOutcomeRawValues {
     XCTAssertEqual(EncorePurchaseOutcomePurchased, 0);
     XCTAssertEqual(EncorePurchaseOutcomeCancelled, 1);

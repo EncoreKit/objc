@@ -59,7 +59,7 @@ EncoreUserAttributes *attrs = [EncoreUserAttributes new];
 attrs.email = currentUser.email;
 [[EncoreClient shared] identifyWithUserId:currentUser.id attributes:attrs];
 
-// Show a placement:
+// Show a placement (add `useCase:EncoreUseCaseRewardUsers` before show for a reward moment):
 [[[EncoreClient shared] placement:@"paywall_abandon"]
     showWithCompletion:^(EncorePresentationResult *result, NSError *error) {
         switch (result.kind) {

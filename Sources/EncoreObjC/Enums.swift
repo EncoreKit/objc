@@ -158,3 +158,19 @@ public enum EncorePurchaseOutcome: Int {
         }
     }
 }
+
+/// Why a placement is shown. Mirrors EncoreKit's `UseCase`.
+@objc(EncoreUseCase)
+public enum EncoreUseCase: Int {
+    /// Second-chance offer after a paywall decline or cancellation. The default.
+    case reduceChurn = 0
+    /// Thanking the user for something they did (a purchase, a milestone, a level).
+    case rewardUsers = 1
+
+    internal var swift: UseCase {
+        switch self {
+        case .reduceChurn: return .reduceChurn
+        case .rewardUsers: return .rewardUsers
+        }
+    }
+}

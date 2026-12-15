@@ -12,7 +12,8 @@ Builds against EncoreKit 2.11.0 (was 1.4.42).
 ### Added
 
 - `EncorePresentationKindError`: `showWithCompletion:` now always passes a non-nil result, and an `NSError` only when the kind is error.
-- `EncorePresentationResult.reasonString`, `isVerified`, `campaignId`, `advertiserName`.
+- `EncorePresentationResult.reasonString`, `isVerified`, and the claimed offer's `offerId`, `campaignId`, `advertiserName` and `transactionId`.
+- `-[EncorePlacementBuilder useCase:]` with `EncoreUseCase` (reduce churn, reward users).
 - `EncoreNotGrantedReason` values 10-17: `Cooldown`, `FlowCompleted`, `Interrupted`, `AlreadyPresenting`, `UseCaseUnavailable`, `Disabled`, `NotConfigured`, `Error`. Values 0-9 are unchanged.
 - `EncoreClient.isSupported` (offers need iOS 17).
 - `-[EncoreClient onPurchaseRequestWithResult:]` with `EncorePurchaseOutcome` (purchased, cancelled, pending).

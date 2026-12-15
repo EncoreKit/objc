@@ -43,6 +43,7 @@
     XCTAssertNotNil(b);
     XCTAssertTrue([b isKindOfClass:[EncorePlacementBuilder class]]);
     XCTAssertNotNil([[EncoreClient shared] placement:nil]);
+    XCTAssertEqual([b useCase:EncoreUseCaseRewardUsers], b, @"useCase: returns the builder for chaining");
 }
 
 - (void)testIsSupportedMatchesOSVersion {

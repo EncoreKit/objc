@@ -32,6 +32,7 @@ Benefits:
 | `+isSupported` | `Encore.isSupported` | offers need iOS 17 |
 | `-placement:` | `Encore.placement(_:)` | returns `EncorePlacementBuilder *`; the Swift builder is made on the main thread at `show` |
 | `-[EncorePlacementBuilder showWithCompletion:]` | `show(resume:)` | result always non-nil; `NSError` only when kind is error |
+| `-[EncorePlacementBuilder useCase:]` | `useCase(_:)` | returns the builder; applied at `show` |
 | `-[EncorePlacementBuilder showAndForget]` | `show(resume:)` | result ignored |
 | `-isActive:scope:completion:` | `isActive(_:in:) async -> Bool` | completion on main |
 | `-revokeEntitlementsWithCompletion:` | `revokeEntitlements() async throws` | NSError on failure |
@@ -48,7 +49,7 @@ EncoreKit takes the purchase controller at `configure`. A handler registered bef
 | `EncoreUserAttributes` | `UserAttributes` (struct) | `@objc` class with nullable `NSString` properties + `custom: NSDictionary` |
 | `EncorePurchaseRequest` | `PurchaseRequest` (struct) | `@objc` class, all-`NSString` |
 | `EncoreEntitlement` | `Entitlement` (enum w/ associated values) | `@objc` class: `kind` NS_ENUM + nullable `NSNumber *value` + `unit` NS_ENUM |
-| `EncorePresentationResult` | `PresentationResult` (enum w/ associated values) | `@objc` class: `kind` NS_ENUM + `reason` NS_ENUM + `reasonString` + `isVerified` + claimed offer's `campaignId` / `advertiserName` |
+| `EncorePresentationResult` | `PresentationResult` (enum w/ associated values) | `@objc` class: `kind` NS_ENUM + `reason` NS_ENUM + `reasonString` + `isVerified` + claimed offer's `offerId` / `campaignId` / `advertiserName` / `transactionId` |
 
 ### NS_ENUMs
 
@@ -62,6 +63,7 @@ EncoreKit takes the purchase controller at `configure`. A handler registered bef
 | `EncorePresentationKind` | `granted` / `notGranted` / `error`, see below |
 | `EncoreNotGrantedReason` | `DismissReason` + `NotPresentedReason` (rebuilt as Int raw) with `.none` sentinel |
 | `EncorePurchaseOutcome` | `EncorePurchaseResult` |
+| `EncoreUseCase` | `UseCase` |
 
 ### Presentation result mapping
 
@@ -105,7 +107,7 @@ These Swift APIs are intentionally **Swift-only**. Consumers needing them must u
 
 - `Encore.isActivePublisher(for:in:)` — returns `AnyPublisher<Bool, Never>` (Combine). Obj-C consumers poll `isActive:scope:completion:` or subscribe to their own state.
 - `Encore.outcomes` — an `AsyncStream`. The `show` completion carries the same result.
-- `PlacementBuilder` copy and appearance overrides (`headline`, `cta`, `appearance`, `moment`, ...) and `makeViewController`. Copy and behavior are server-controlled; add a wrapper here if a publisher needs one.
+- `PlacementBuilder` copy and appearance overrides (`headline`, `cta`, `appearance`, `moment`, ...), `prefetch`, `hasOffers` and `makeViewController`. Copy and behavior are server-controlled; add a wrapper here if a publisher needs one.
 - `setLanguage(_:)`, `setPersonalization(_:)`, `isEnabled`, `isClaimEnabled`. `EncoreUserAttributes.language` still sets the copy language.
 
 ## Evolution
