@@ -70,6 +70,24 @@ extension EncoreError {
     }
 }
 
+extension EncoreError {
+    /// EncoreKit's machine-readable error type (its wire value), e.g. `network_error`.
+    internal var bridgeIdentifier: String {
+        switch self {
+        case .transport(.network):         return "network_error"
+        case .transport(.persistence):     return "persistence_error"
+        case .protocol(.http):             return "http_error"
+        case .protocol(.api):              return "api_error"
+        case .protocol(.decoding):         return "decoding_error"
+        case .integration(.notConfigured): return "not_configured"
+        case .integration(.invalidApiKey): return "invalid_api_key"
+        case .integration(.invalidURL):    return "invalid_url"
+        case .domain:                      return "domain_error"
+        @unknown default:                  return "error"
+        }
+    }
+}
+
 /// Maps any thrown error to an NSError in our domain when possible,
 /// otherwise bridges via Swift's default.
 internal func bridgedNSError(_ error: Error) -> NSError {

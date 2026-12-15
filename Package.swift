@@ -24,6 +24,13 @@ let package = Package(
                 .product(name: "Encore", package: "ios-sdk-binary")
             ],
             path: "Sources/EncoreObjC"
+        ),
+        // Swift tests of the result mapping and the purchase adapter (internal types).
+        // The Obj-C surface is tested in example/EncoreObjCExampleTests.
+        .testTarget(
+            name: "EncoreObjCTests",
+            dependencies: ["EncoreObjC"],
+            path: "Tests/EncoreObjCTests"
         )
     ]
 )

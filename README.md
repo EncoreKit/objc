@@ -4,7 +4,7 @@ Objective-C overlay for the [Encore iOS SDK](https://github.com/EncoreKit/ios-sd
 
 ## Requirements
 
-- iOS 15.0 or later to install. Offers show on iOS 17 and later; on older versions `show` completes at once with `EncorePresentationKindNotGranted` and reason `unsupported_os`, so your own fallback can run. `EncoreClient.isSupported` tells you up front.
+- iOS 15.0 or later to install. Offers show on iOS 17 and later; on older versions `show` completes at once with `EncorePresentationKindNotGranted` and reason `unsupported_ios`, so your own fallback can run. `EncoreClient.isSupported` tells you up front.
 - Xcode 16 or later.
 
 ## Install
@@ -63,8 +63,8 @@ attrs.email = currentUser.email;
 [[[EncoreClient shared] placement:@"paywall_abandon"]
     showWithCompletion:^(EncorePresentationResult *result, NSError *error) {
         switch (result.kind) {
-            case EncorePresentationKindGranted:    /* unlock; reasonString is "verified" or "provisional" */ break;
-            case EncorePresentationKindNotGranted: /* e.g. "no_offers", "close_button" */ break;
+            case EncorePresentationKindGranted:    /* unlock; reasonString is "verified", "provisional" or "purchased" */ break;
+            case EncorePresentationKindNotGranted: /* e.g. "no_offer_available", "close_button" */ break;
             case EncorePresentationKindError:      NSLog(@"[Encore] %@", error); break;
         }
     }];
@@ -75,6 +75,8 @@ EncoreEntitlement *trial = [EncoreEntitlement freeTrialWithValue:nil unit:Encore
     // ...
 }];
 ```
+
+With `opts.unlockMode = EncoreUnlockModeStrict`, unlock only when `result.isVerified` is YES; a `"provisional"` grant is not confirmed by the server yet.
 
 Every method can be called from any thread, and every completion runs on the main thread. With CocoaPods, `#import <EncoreObjC/EncoreObjC.h>` also works; `@import EncoreObjC;` works with both installs.
 

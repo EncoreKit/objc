@@ -166,7 +166,7 @@ public final class EncoreClient: NSObject {
 
 /// Adapts an Obj-C purchase block to `EncorePurchaseController`.
 @MainActor
-private final class ObjCPurchaseController: EncorePurchaseController {
+final class ObjCPurchaseController: EncorePurchaseController {
     /// Calls `finish` with the purchase result, or the host's error when the purchase failed.
     typealias Handler = (EncorePurchaseRequest,
                          @escaping (Result<EncorePurchaseResult, NSError>) -> Void) -> Void
@@ -191,7 +191,7 @@ private final class ObjCPurchaseController: EncorePurchaseController {
 /// Resumes the purchase continuation at most once, from any thread. If the host
 /// releases the completion block without calling it, the purchase resolves as
 /// cancelled instead of leaving EncoreKit's purchase flow waiting forever.
-private final class ResumeOnce: @unchecked Sendable {
+final class ResumeOnce: @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: CheckedContinuation<EncorePurchaseResult, Error>?
 

@@ -62,7 +62,9 @@ jobs:
 
       - name: Update pin files
         if: steps.check.outputs.needed == 'true'
-        run: bash scripts/release/sync-native-sdk.sh
+        env:
+          TARGET_VERSION: ${{ steps.resolve.outputs.target }}
+        run: bash scripts/release/sync-native-sdk.sh "$TARGET_VERSION"
 
       - name: Branch + commit + PR
         if: steps.check.outputs.needed == 'true'

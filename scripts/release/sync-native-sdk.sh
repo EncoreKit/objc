@@ -14,14 +14,16 @@ echo "Current EncoreKit pin: $CURRENT"
 
 # CocoaPods trunk is read-only since 2 December 2026, so the newest release is
 # read from the binary distribution's tags (the spec repo and SPM both follow it).
-LATEST=$(git ls-remote --tags --refs https://github.com/EncoreKit/ios-sdk-binary.git 'v*' \
+# An explicit version (first argument) wins; otherwise the newest release.
+LATEST="${1:-}"
+[[ -n "$LATEST" ]] || LATEST=$(git ls-remote --tags --refs https://github.com/EncoreKit/ios-sdk-binary.git 'v*' \
     | sed -E 's|.*refs/tags/v||' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
 
 if [[ -z "${LATEST:-}" ]]; then
     echo "ERROR: Could not read the latest EncoreKit version from EncoreKit/ios-sdk-binary tags" >&2
     exit 1
 fi
-echo "Latest EncoreKit release: $LATEST"
+echo "Target EncoreKit version: $LATEST"
 
 vercmp () {
     [[ "$1" == "$2" ]] && { echo 0; return; }

@@ -67,16 +67,18 @@ EncoreKit takes the purchase controller at `configure`. A handler registered bef
 
 ### Presentation result mapping
 
+Reason strings are EncoreKit's wire values, the same ones the React Native and Flutter bridges report. A `provisional` grant is a claim the server has not confirmed yet; apps on `EncoreUnlockModeStrict` unlock only when `isVerified` is YES.
+
 | Swift `PresentationResult` | `kind` | `reasonString` |
 |:---|:---|:---|
 | `.presented`, advertiser `.verified` | granted | `verified` (`isVerified` = YES) |
 | `.presented`, advertiser `.claimed` | granted | `provisional` |
-| `.presented`, publisher `.purchased` (no claim) | granted | `purchased` |
-| `.presented`, advertiser `.failed(e)` | error | the error message |
+| `.presented`, publisher `.purchased` (no claim, including a failed one) | granted | `purchased` |
+| `.presented`, advertiser `.failed(e)` | error | the error type (`network_error`, ...) |
 | `.presented`, otherwise | notGranted | the dismissal raw value (`close_button`, `swipe_dismiss`, ...) |
-| `.notPresented(.error(e))` | error | the error message |
+| `.notPresented(.error(e))` | error | the error type (`network_error`, ...) |
 | `.notPresented(.notConfigured)` | error | `not_configured` |
-| `.notPresented(other)` | notGranted | `no_offers`, `unsupported_os`, `already_presenting`, `experiment_control`, `use_case_unavailable`, `disabled` |
+| `.notPresented(other)` | notGranted | `no_offer_available`, `unsupported_ios`, `already_presenting`, `experiment_control`, `use_case_unavailable`, `disabled` |
 
 ### Errors
 
@@ -125,7 +127,7 @@ See root `README.md` → Compatibility and [`docs/runbooks/release.md`](runbooks
 ```
 Sources/EncoreObjC/
 ├── EncoreClient.swift              # @objc(EncoreClient) singleton facade
-├── EncorePlacementBuilder.swift    # wraps PlacementBuilderProtocol
+├── EncorePlacementBuilder.swift    # holds the placement id + use case; builds Encore.placement(_:) at show
 ├── EncoreError+Bridge.swift        # EncoreError -> NSError mapping
 ├── Enums.swift                     # NS_ENUM Int-raw mirrors
 └── Models/

@@ -35,6 +35,19 @@ if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || [[ -n "$(git ls-remo
     exit 1
 fi
 
+# Everything a later step needs is checked before anything is published: a dry-run push proves
+# write access to the spec repo (it is public, so a clone alone proves only read access).
+PREFLIGHT_DIR=$(mktemp -d)
+git clone --quiet --depth 1 "$SPECS_REPO" "$PREFLIGHT_DIR" \
+    || { echo -e "${RED}Error: cannot clone $SPECS_REPO${NC}"; exit 1; }
+git -C "$PREFLIGHT_DIR" push --dry-run --quiet origin HEAD \
+    || { echo -e "${RED}Error: no push access to $SPECS_REPO${NC}"; exit 1; }
+[[ ! -e "$PREFLIGHT_DIR/Specs/EncoreObjC/$VERSION" ]] \
+    || { echo -e "${RED}Error: Specs/EncoreObjC/$VERSION already exists in $SPECS_REPO${NC}"; exit 1; }
+rm -rf "$PREFLIGHT_DIR"
+[[ -n "$(git config user.name)" && -n "$(git config user.email)" ]] \
+    || { echo -e "${RED}Error: git user.name and user.email must both be set${NC}"; exit 1; }
+
 echo -e "${YELLOW}Release EncoreObjC $TAG (EncoreKit $ENCOREKIT_PIN) from $(git rev-parse --short HEAD)${NC}"
 read -p "Proceed? (yes/no): " CONFIRM
 [[ "$CONFIRM" == "yes" ]] || { echo -e "${RED}Cancelled${NC}"; exit 1; }

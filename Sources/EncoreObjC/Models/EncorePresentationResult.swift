@@ -10,11 +10,15 @@ public final class EncorePresentationResult: NSObject {
     /// Why the presentation ended. `EncoreNotGrantedReasonNone` when granted.
     @objc public let reason: EncoreNotGrantedReason
 
-    /// A short, stable string for logs and analytics.
+    /// A short, stable string for logs and analytics, using EncoreKit's wire values.
     /// Granted: `"verified"` (the server confirmed the claim while the sheet was open),
     /// `"provisional"` (claimed on the device; server confirmation may come later), or
-    /// `"purchased"`. Not granted: e.g. `"no_offers"`, `"unsupported_os"`, `"close_button"`.
-    /// Error: the error message.
+    /// `"purchased"`. Not granted: e.g. `"no_offer_available"`, `"unsupported_ios"`,
+    /// `"close_button"`. Error: the error type, e.g. `"network_error"`; the completion's
+    /// `NSError` has the message.
+    ///
+    /// With `EncoreUnlockModeStrict`, unlock only when `isVerified` is YES: a
+    /// `"provisional"` grant has not been confirmed by the server yet.
     @objc public let reasonString: String
 
     /// Whether the server confirmed the claim. Only ever YES when `kind` is granted.
@@ -51,14 +55,14 @@ public final class EncorePresentationResult: NSObject {
             case .error(let e):
                 kind = .error
                 error = e.asNSError
-                reasonString = e.localizedDescription
+                reasonString = e.bridgeIdentifier
             case .notConfigured:
                 kind = .error
                 error = EncoreError.integration(.notConfigured).asNSError
                 reasonString = "not_configured"
             case .alreadyPresenting:  kind = .notGranted; reasonString = "already_presenting"
-            case .unsupportedOS:      kind = .notGranted; reasonString = "unsupported_os"
-            case .noOffers:           kind = .notGranted; reasonString = "no_offers"
+            case .unsupportedOS:      kind = .notGranted; reasonString = "unsupported_ios"
+            case .noOffers:           kind = .notGranted; reasonString = "no_offer_available"
             case .experimentControl:  kind = .notGranted; reasonString = "experiment_control"
             case .useCaseUnavailable: kind = .notGranted; reasonString = "use_case_unavailable"
             case .disabled:           kind = .notGranted; reasonString = "disabled"
@@ -72,17 +76,16 @@ public final class EncorePresentationResult: NSObject {
             case .claimed(let offer):
                 kind = .granted; reason = .none; reasonString = "provisional"
                 claim = offer
+            case _ where outcome.publisher == .purchased:
+                // The user bought through the sheet: that stands even when an offer claim failed.
+                kind = .granted; reason = .none; reasonString = "purchased"
             case .failed(let e):
-                kind = .error; reason = .error; reasonString = e.localizedDescription
+                kind = .error; reason = .error; reasonString = e.bridgeIdentifier
                 error = e.asNSError
             default:
-                if outcome.publisher == .purchased {
-                    kind = .granted; reason = .none; reasonString = "purchased"
-                } else {
-                    kind = .notGranted
-                    reason = EncoreNotGrantedReason(outcome.dismissal)
-                    reasonString = outcome.dismissal.rawValue
-                }
+                kind = .notGranted
+                reason = EncoreNotGrantedReason(outcome.dismissal)
+                reasonString = outcome.dismissal.rawValue
             }
         @unknown default:
             kind = .notGranted; reason = .dismissed; reasonString = "not_presented"
