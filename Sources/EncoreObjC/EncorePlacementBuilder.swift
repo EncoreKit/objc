@@ -5,6 +5,9 @@ import Encore
 @objc(EncorePlacementBuilder)
 public final class EncorePlacementBuilder: NSObject {
     private let id: String?
+    /// `useCase(_:)` may be called from any thread, so every read and write of
+    /// the selected use case goes through `lock`.
+    private let lock = NSLock()
     private var selectedUseCase: EncoreUseCase?
 
     internal init(id: String?) {
@@ -18,8 +21,17 @@ public final class EncorePlacementBuilder: NSObject {
     @objc(useCase:)
     @discardableResult
     public func useCase(_ useCase: EncoreUseCase) -> EncorePlacementBuilder {
+        lock.lock()
         selectedUseCase = useCase
+        lock.unlock()
         return self
+    }
+
+    /// The use case selected so far, read under the lock.
+    internal var currentUseCase: EncoreUseCase? {
+        lock.lock()
+        defer { lock.unlock() }
+        return selectedUseCase
     }
 
     /// The Swift builder for this presentation. Main actor only.
@@ -36,7 +48,7 @@ public final class EncorePlacementBuilder: NSObject {
     /// `result` is never nil. `error` is non-nil only when `result.kind` is
     /// `EncorePresentationKindError` (for example `show` before configure).
     @objc public func show(completion: @escaping (EncorePresentationResult?, NSError?) -> Void) {
-        let useCase = selectedUseCase
+        let useCase = currentUseCase
         onMain {
             self.makeBuilder(useCase).show { result in
                 let wrapped = EncorePresentationResult(result)
@@ -48,7 +60,7 @@ public final class EncorePlacementBuilder: NSObject {
     /// Fire-and-forget presentation. Obj-C: `[builder showAndForget];`
     @objc(showAndForget)
     public func fireAndForget() {
-        let useCase = selectedUseCase
+        let useCase = currentUseCase
         onMain {
             self.makeBuilder(useCase).show { _ in }
         }

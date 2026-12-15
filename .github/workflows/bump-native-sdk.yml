@@ -52,10 +52,19 @@ jobs:
         env:
           CURRENT_VERSION: ${{ steps.resolve.outputs.current }}
           TARGET_VERSION: ${{ steps.resolve.outputs.target }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           if [[ "$CURRENT_VERSION" == "$TARGET_VERSION" ]]; then
             echo "needed=false" >> "$GITHUB_OUTPUT"
-            echo "EncoreKit pin already at $TARGET_VERSION — no bump."
+            echo "EncoreKit pin already at $TARGET_VERSION, no bump."
+            exit 0
+          fi
+          # Only an explicitly requested version may move the pin backwards.
+          # The auto-resolved latest tag never downgrades.
+          OLDEST=$(printf '%s\n%s\n' "$CURRENT_VERSION" "$TARGET_VERSION" | sort -t. -k1,1n -k2,2n -k3,3n | head -n 1)
+          if [[ -z "$INPUT_VERSION" && "$OLDEST" == "$TARGET_VERSION" ]]; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+            echo "Latest release ($TARGET_VERSION) is older than the pin ($CURRENT_VERSION), no bump."
           else
             echo "needed=true" >> "$GITHUB_OUTPUT"
           fi
