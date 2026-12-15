@@ -39,8 +39,13 @@ vercmp () {
 }
 
 cmp=$(vercmp "$LATEST" "$CURRENT")
-if [[ "$cmp" -le 0 ]]; then
+if [[ "$cmp" -eq 0 ]]; then
     echo "Pin is up to date."
+    exit 0
+fi
+# Without an explicit version, never move the pin backwards.
+if [[ "$cmp" -lt 0 && -z "${1:-}" ]]; then
+    echo "Pin ($CURRENT) is newer than the latest release ($LATEST). Nothing to do."
     exit 0
 fi
 

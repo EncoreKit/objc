@@ -76,7 +76,7 @@ EncoreEntitlement *trial = [EncoreEntitlement freeTrialWithValue:nil unit:Encore
 }];
 ```
 
-With `opts.unlockMode = EncoreUnlockModeStrict`, unlock only when `result.isVerified` is YES; a `"provisional"` grant is not confirmed by the server yet.
+With `opts.unlockMode = EncoreUnlockModeStrict`, do not unlock on a `"provisional"` grant: the server has not confirmed it yet. Check `isActive:scope:completion:` with `EncoreEntitlementScopeVerified` later (for example on the next launch or screen) to unlock once it is confirmed.
 
 Every method can be called from any thread, and every completion runs on the main thread. With CocoaPods, `#import <EncoreObjC/EncoreObjC.h>` also works; `@import EncoreObjC;` works with both installs.
 

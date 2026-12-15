@@ -45,6 +45,8 @@ git -C "$PREFLIGHT_DIR" push --dry-run --quiet origin HEAD \
 [[ ! -e "$PREFLIGHT_DIR/Specs/EncoreObjC/$VERSION" ]] \
     || { echo -e "${RED}Error: Specs/EncoreObjC/$VERSION already exists in $SPECS_REPO${NC}"; exit 1; }
 rm -rf "$PREFLIGHT_DIR"
+gh auth status &>/dev/null \
+    || { echo -e "${RED}Error: gh is not logged in (gh auth login)${NC}"; exit 1; }
 [[ -n "$(git config user.name)" && -n "$(git config user.email)" ]] \
     || { echo -e "${RED}Error: git user.name and user.email must both be set${NC}"; exit 1; }
 

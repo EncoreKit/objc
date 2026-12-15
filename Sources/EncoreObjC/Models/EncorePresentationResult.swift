@@ -17,8 +17,9 @@ public final class EncorePresentationResult: NSObject {
     /// `"close_button"`. Error: the error type, e.g. `"network_error"`; the completion's
     /// `NSError` has the message.
     ///
-    /// With `EncoreUnlockModeStrict`, unlock only when `isVerified` is YES: a
-    /// `"provisional"` grant has not been confirmed by the server yet.
+    /// With `EncoreUnlockModeStrict`, do not unlock on `"provisional"`: the server has
+    /// not confirmed that claim yet. To learn when it does, check
+    /// `-[EncoreClient isActive:scope:completion:]` with `EncoreEntitlementScopeVerified`.
     @objc public let reasonString: String
 
     /// Whether the server confirmed the claim. Only ever YES when `kind` is granted.

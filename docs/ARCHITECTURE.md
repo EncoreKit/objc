@@ -67,7 +67,7 @@ EncoreKit takes the purchase controller at `configure`. A handler registered bef
 
 ### Presentation result mapping
 
-Reason strings are EncoreKit's wire values, the same ones the React Native and Flutter bridges report. A `provisional` grant is a claim the server has not confirmed yet; apps on `EncoreUnlockModeStrict` unlock only when `isVerified` is YES.
+Reason strings are EncoreKit's wire values, the same ones the React Native and Flutter bridges report. A `provisional` grant is a claim the server has not confirmed yet; apps on `EncoreUnlockModeStrict` do not unlock on it, and check `isActive:scope:completion:` with the verified scope to learn when the server confirms it.
 
 | Swift `PresentationResult` | `kind` | `reasonString` |
 |:---|:---|:---|
