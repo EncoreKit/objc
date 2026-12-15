@@ -32,6 +32,18 @@ While the major version is 0, a minor bump may change or remove an `@objc` symbo
 
 The tag push also runs `.github/workflows/release.yml`, which lints the tagged podspec.
 
+### If the script stops part way
+
+Each step after the lint publishes something, so a re-run refuses once the tag exists. Check what is already public, then finish the rest by hand from the same `main` checkout:
+
+```bash
+git ls-remote origin refs/tags/vX.Y.Z                       # empty: the tag push failed; push it with git push origin vX.Y.Z
+gh release view vX.Y.Z --repo EncoreKit/objc                 # an error: create it with the gh release create line from the script
+gh api repos/EncoreKit/cocoapods-specs/contents/Specs/EncoreObjC/X.Y.Z  # 404: run Step 5 of the script by hand
+```
+
+Never move or re-push a tag that is already public: SPM consumers pin its commit.
+
 ## Post-Release Smoke Test
 
 ```ruby

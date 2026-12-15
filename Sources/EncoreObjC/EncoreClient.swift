@@ -42,7 +42,7 @@ public final class EncoreClient: NSObject {
             unlock: options?.unlockMode.swift ?? .optimistic
         )
         onMain {
-            if self.configuredApiKey == nil {
+            if self.configuredApiKey == nil, !apiKey.isEmpty {
                 self.configuredApiKey = apiKey
                 self.configuredOptions = swiftOptions
             }
@@ -110,7 +110,9 @@ public final class EncoreClient: NSObject {
     /// The block runs on the main thread with the request and a completion block.
     /// Call the completion once: `nil` when the purchase went through, or an
     /// `NSError` when it failed. Use `-onPurchaseRequestWithResult:` to also
-    /// report a cancelled or pending purchase.
+    /// report a cancelled or pending purchase. Later calls are ignored; a block
+    /// released without being called counts as a cancelled purchase. The last
+    /// registered handler (of either form) is the one used.
     ///
     /// ```objc
     /// [[EncoreClient shared] onPurchaseRequest:^(EncorePurchaseRequest *req,
@@ -125,7 +127,7 @@ public final class EncoreClient: NSObject {
     ) {
         register { request, finish in
             handler(request) { error in
-                finish(error == nil ? .purchased : nil, error)
+                finish(error.map { .failure($0) } ?? .success(.purchased))
             }
         }
     }
@@ -140,7 +142,7 @@ public final class EncoreClient: NSObject {
     ) {
         register { request, finish in
             handler(request) { result, error in
-                finish(error == nil ? result.swift : nil, error)
+                finish(error.map { .failure($0) } ?? .success(result.swift))
             }
         }
     }
@@ -165,9 +167,9 @@ public final class EncoreClient: NSObject {
 /// Adapts an Obj-C purchase block to `EncorePurchaseController`.
 @MainActor
 private final class ObjCPurchaseController: EncorePurchaseController {
-    /// `finish(result, nil)` on success or a non-failure result; `finish(nil, error)` on failure.
+    /// Calls `finish` with the purchase result, or the host's error when the purchase failed.
     typealias Handler = (EncorePurchaseRequest,
-                         @escaping (EncorePurchaseResult?, NSError?) -> Void) -> Void
+                         @escaping (Result<EncorePurchaseResult, NSError>) -> Void) -> Void
 
     private let handler: Handler
 
@@ -181,35 +183,31 @@ private final class ObjCPurchaseController: EncorePurchaseController {
             // The host may call the completion more than once, or from any thread.
             // Only the first call resumes: a second resume would trap.
             let once = ResumeOnce(continuation)
-            handler(wrapped) { result, error in
-                if let error {
-                    once.resume(throwing: error)
-                } else {
-                    once.resume(returning: result ?? .purchased)
-                }
-            }
+            handler(wrapped) { once.resume(with: $0) }
         }
     }
 }
 
-/// Resumes a continuation at most once, from any thread.
-private final class ResumeOnce<T>: @unchecked Sendable {
+/// Resumes the purchase continuation at most once, from any thread. If the host
+/// releases the completion block without calling it, the purchase resolves as
+/// cancelled instead of leaving EncoreKit's purchase flow waiting forever.
+private final class ResumeOnce: @unchecked Sendable {
     private let lock = NSLock()
-    private var continuation: CheckedContinuation<T, Error>?
+    private var continuation: CheckedContinuation<EncorePurchaseResult, Error>?
 
-    init(_ continuation: CheckedContinuation<T, Error>) {
+    init(_ continuation: CheckedContinuation<EncorePurchaseResult, Error>) {
         self.continuation = continuation
     }
 
-    func resume(returning value: T) {
-        take()?.resume(returning: value)
+    deinit {
+        continuation?.resume(returning: .cancelled)
     }
 
-    func resume(throwing error: Error) {
-        take()?.resume(throwing: error)
+    func resume(with result: Result<EncorePurchaseResult, NSError>) {
+        take()?.resume(with: result.mapError { $0 as Error })
     }
 
-    private func take() -> CheckedContinuation<T, Error>? {
+    private func take() -> CheckedContinuation<EncorePurchaseResult, Error>? {
         lock.lock()
         defer { lock.unlock() }
         let c = continuation
