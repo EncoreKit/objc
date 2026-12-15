@@ -3,6 +3,10 @@ import Encore
 
 /// Objective-C facade for `Encore.shared`. Obj-C class name: `EncoreClient`.
 ///
+/// Every method is safe to call from any thread: the work runs on the main
+/// thread (EncoreKit's facade is main-actor isolated) and every completion is
+/// delivered on the main thread.
+///
 /// Usage in Obj-C:
 /// ```objc
 /// [[EncoreClient shared] configureWithApiKey:@"pk_live_…" options:nil];
@@ -16,31 +20,59 @@ public final class EncoreClient: NSObject {
     @objc public static let shared = EncoreClient()
     private override init() { super.init() }
 
+    /// The key and options of the first `configure` call, so a purchase handler
+    /// registered afterwards can be handed to EncoreKit (which takes it at configure).
+    /// Main thread only.
+    private var configuredApiKey: String?
+    private var configuredOptions = Encore.Options()
+    private var purchaseController: ObjCPurchaseController?
+
+    // MARK: - Device support
+
+    /// Whether this device can present Encore offers (iOS 17 and later). Below
+    /// that, `show` completes at once with `EncoreNotGrantedReasonUnsupportedOS`.
+    @objc public static var isSupported: Bool { Encore.isSupported }
+
     // MARK: - Configuration
 
+    /// Configures the SDK. Call once, early. Later calls are ignored by EncoreKit.
     @objc public func configure(apiKey: String, options: EncoreOptions?) {
-        let logLevel = options?.logLevel.swift ?? .none
-        Encore.shared.configure(apiKey: apiKey, logLevel: logLevel)
+        let swiftOptions = Encore.Options(
+            logLevel: options?.logLevel.swift ?? .none,
+            unlock: options?.unlockMode.swift ?? .optimistic
+        )
+        onMain {
+            if self.configuredApiKey == nil {
+                self.configuredApiKey = apiKey
+                self.configuredOptions = swiftOptions
+            }
+            Encore.shared.configure(apiKey: apiKey,
+                                    purchaseController: self.purchaseController,
+                                    options: swiftOptions)
+        }
     }
 
     // MARK: - Identity
 
     @objc public func identify(userId: String, attributes: EncoreUserAttributes?) {
-        Encore.shared.identify(userId: userId, attributes: attributes?.swift)
+        let swiftAttributes = attributes?.swift
+        onMain { Encore.shared.identify(userId: userId, attributes: swiftAttributes) }
     }
 
     @objc public func setUserAttributes(_ attributes: EncoreUserAttributes) {
-        Encore.shared.setUserAttributes(attributes.swift)
+        let swiftAttributes = attributes.swift
+        onMain { Encore.shared.setUserAttributes(swiftAttributes) }
     }
 
     @objc public func reset() {
-        Encore.shared.reset()
+        onMain { Encore.shared.reset() }
     }
 
     // MARK: - Placements
 
+    /// Returns a builder for the placement `id` (`nil` for an unlabeled placement).
     @objc public func placement(_ id: String?) -> EncorePlacementBuilder {
-        EncorePlacementBuilder(Encore.shared.placement(id))
+        EncorePlacementBuilder(id: id)
     }
 
     // MARK: - Entitlements
@@ -49,34 +81,36 @@ public final class EncoreClient: NSObject {
     @objc public func isActive(_ entitlement: EncoreEntitlement,
                                scope: EncoreEntitlementScope,
                                completion: @escaping (Bool) -> Void) {
-        Task {
-            let result = await Encore.shared.isActive(entitlement.swift, in: scope.swift)
-            await MainActor.run { completion(result) }
+        let swiftEntitlement = entitlement.swift
+        let swiftScope = scope.swift
+        Task { @MainActor in
+            let result = await Encore.shared.isActive(swiftEntitlement, in: swiftScope)
+            completion(result)
         }
     }
 
     /// Obj-C: `-revokeEntitlementsWithCompletion:`. Completion fires on the main
     /// thread with a non-nil `NSError` on failure, or `nil` on success.
     @objc public func revokeEntitlements(completion: @escaping (NSError?) -> Void) {
-        Task {
+        Task { @MainActor in
             do {
                 try await Encore.shared.revokeEntitlements()
-                await MainActor.run { completion(nil) }
+                completion(nil)
             } catch {
-                let nsError = bridgedNSError(error)
-                await MainActor.run { completion(nsError) }
+                completion(bridgedNSError(error))
             }
         }
     }
 
     // MARK: - Purchase Handler
 
-    /// Registers a purchase handler.
+    /// Registers a purchase handler, for apps that sell a product through Encore offers.
+    /// Without one, EncoreKit never attempts a purchase.
     ///
-    /// The Obj-C block receives the purchase request and a completion block.
-    /// Call the completion with `nil` NSError on success, or a non-nil NSError
-    /// on failure. Failure is surfaced to Encore as a thrown error, which
-    /// triggers the SDK's failure path.
+    /// The block runs on the main thread with the request and a completion block.
+    /// Call the completion once: `nil` when the purchase went through, or an
+    /// `NSError` when it failed. Use `-onPurchaseRequestWithResult:` to also
+    /// report a cancelled or pending purchase.
     ///
     /// ```objc
     /// [[EncoreClient shared] onPurchaseRequest:^(EncorePurchaseRequest *req,
@@ -89,23 +123,108 @@ public final class EncoreClient: NSObject {
         _ handler: @escaping (EncorePurchaseRequest,
                               @escaping (NSError?) -> Void) -> Void
     ) {
-        _ = Encore.shared.onPurchaseRequest { request in
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                let wrapper = EncorePurchaseRequest(request)
-                handler(wrapper) { nsError in
-                    if let nsError = nsError {
-                        continuation.resume(throwing: nsError as Error)
-                    } else {
-                        continuation.resume(returning: ())
-                    }
-                }
+        register { request, finish in
+            handler(request) { error in
+                finish(error == nil ? .purchased : nil, error)
             }
         }
     }
 
-    // MARK: - Passthrough
+    /// Registers a purchase handler that reports the purchase result.
+    ///
+    /// Call the completion once with the result, and a non-nil `NSError` only when
+    /// the purchase failed (the result is then ignored).
+    @objc public func onPurchaseRequestWithResult(
+        _ handler: @escaping (EncorePurchaseRequest,
+                              @escaping (EncorePurchaseOutcome, NSError?) -> Void) -> Void
+    ) {
+        register { request, finish in
+            handler(request) { result, error in
+                finish(error == nil ? result.swift : nil, error)
+            }
+        }
+    }
 
-    @objc public func onPassthrough(_ handler: @escaping (String?) -> Void) {
-        _ = Encore.shared.onPassthrough(handler)
+    /// EncoreKit takes the purchase controller at `configure`. Before configure it
+    /// is held for that call; after it, configure is called again with the first
+    /// key and options, which EncoreKit treats as a controller registration only.
+    private func register(_ handler: @escaping ObjCPurchaseController.Handler) {
+        onMain {
+            let controller = ObjCPurchaseController(handler)
+            self.purchaseController = controller
+            guard let apiKey = self.configuredApiKey else { return }
+            Encore.shared.configure(apiKey: apiKey,
+                                    purchaseController: controller,
+                                    options: self.configuredOptions)
+        }
+    }
+}
+
+// MARK: - Purchase controller adapter
+
+/// Adapts an Obj-C purchase block to `EncorePurchaseController`.
+@MainActor
+private final class ObjCPurchaseController: EncorePurchaseController {
+    /// `finish(result, nil)` on success or a non-failure result; `finish(nil, error)` on failure.
+    typealias Handler = (EncorePurchaseRequest,
+                         @escaping (EncorePurchaseResult?, NSError?) -> Void) -> Void
+
+    private let handler: Handler
+
+    init(_ handler: @escaping Handler) {
+        self.handler = handler
+    }
+
+    func purchase(_ request: PurchaseRequest) async throws -> EncorePurchaseResult {
+        let wrapped = EncorePurchaseRequest(request)
+        return try await withCheckedThrowingContinuation { continuation in
+            // The host may call the completion more than once, or from any thread.
+            // Only the first call resumes: a second resume would trap.
+            let once = ResumeOnce(continuation)
+            handler(wrapped) { result, error in
+                if let error {
+                    once.resume(throwing: error)
+                } else {
+                    once.resume(returning: result ?? .purchased)
+                }
+            }
+        }
+    }
+}
+
+/// Resumes a continuation at most once, from any thread.
+private final class ResumeOnce<T>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<T, Error>?
+
+    init(_ continuation: CheckedContinuation<T, Error>) {
+        self.continuation = continuation
+    }
+
+    func resume(returning value: T) {
+        take()?.resume(returning: value)
+    }
+
+    func resume(throwing error: Error) {
+        take()?.resume(throwing: error)
+    }
+
+    private func take() -> CheckedContinuation<T, Error>? {
+        lock.lock()
+        defer { lock.unlock() }
+        let c = continuation
+        continuation = nil
+        return c
+    }
+}
+
+// MARK: - Main thread
+
+/// Runs `work` on the main actor: inline when already on the main thread, else hops.
+internal func onMain(_ work: @escaping @MainActor () -> Void) {
+    if Thread.isMainThread {
+        MainActor.assumeIsolated { work() }
+    } else {
+        Task { @MainActor in work() }
     }
 }

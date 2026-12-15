@@ -1,11 +1,10 @@
 // swift-tools-version: 5.9
 //
-// Local SPM manifest — used for developer tooling (SourceKit-LSP, `swift build`).
-// Distribution is CocoaPods — see `EncoreObjC.podspec`. Consumers do not install
-// via SPM (Obj-C interop through SPM is awkward).
+// Swift Package Manager manifest. EncoreObjC installs through SPM or CocoaPods
+// (`EncoreObjC.podspec`); both compile the same sources against the same EncoreKit.
 //
 // The EncoreKit version is pinned in `config/sdk-versions.json`; this manifest
-// mirrors that pin manually. When bumping the SDK, update both.
+// mirrors that pin (`scripts/release/sync-native-sdk.sh` updates both).
 //
 import PackageDescription
 
@@ -16,7 +15,7 @@ let package = Package(
         .library(name: "EncoreObjC", targets: ["EncoreObjC"])
     ],
     dependencies: [
-        .package(url: "https://github.com/EncoreKit/ios-sdk-binary", exact: "1.4.42")
+        .package(url: "https://github.com/EncoreKit/ios-sdk-binary", exact: "2.11.0")
     ],
     targets: [
         .target(

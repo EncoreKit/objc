@@ -1,6 +1,6 @@
 # Local Development
 
-The example app at `example/` is a pure-Objective-C iOS app that smoke-tests the bridge against the real `EncoreKit` SDK pulled from CocoaPods trunk.
+The example app at `example/` is a pure-Objective-C iOS app that smoke-tests the bridge against the real `EncoreKit` SDK pulled from Encore's spec repo (`EncoreKit/cocoapods-specs`).
 
 ## Quick Start
 
@@ -37,19 +37,20 @@ Then:
 
 ```ruby
 pod 'EncoreObjC', :path => '../'
+pod 'EncoreKit', :source => 'https://github.com/EncoreKit/cocoapods-specs.git'
 ```
 
-Any change to `Sources/EncoreObjC/*.swift` is picked up on the next build — no republish needed. Under the hood, CocoaPods generates a development-pod Xcode target pointing at the bridge source files, and depends on `EncoreKit` at the pinned version (which *is* resolved from CocoaPods trunk).
+Any change to `Sources/EncoreObjC/*.swift` is picked up on the next build — no republish needed. Under the hood, CocoaPods generates a development-pod Xcode target pointing at the bridge source files, and depends on `EncoreKit` at the pinned version (resolved from `EncoreKit/cocoapods-specs`; CocoaPods trunk is read-only).
 
 ### EncoreKit version pin
 
 The pin lives in **`config/sdk-versions.json`** and is read by `EncoreObjC.podspec`:
 
 ```json
-{ "ios": { "EncoreKit": "1.4.42" } }
+{ "ios": { "EncoreKit": "2.11.0" } }
 ```
 
-It is an exact pin (no `~>`), per the monorepo convention. The `scripts/release/sync-native-sdk.sh` script (or its CI workflow counterpart) opens a PR when a newer EncoreKit is published to trunk.
+It is an exact pin (no `~>`), per the monorepo convention. The `scripts/release/sync-native-sdk.sh` script (or its CI workflow counterpart) opens a PR when a newer EncoreKit is released (it reads the `EncoreKit/ios-sdk-binary` tags).
 
 ### Generated Obj-C header
 
@@ -87,7 +88,9 @@ Runs `xcodebuild test` against the `EncoreObjCExampleTests` scheme. Three test f
 make lint
 ```
 
-Runs `pod lib lint --allow-warnings`, which fetches `EncoreKit` from trunk and compiles the bridge in a temp workspace. This is the same gate CI runs.
+Runs `pod lib lint --allow-warnings` with `EncoreKit/cocoapods-specs` and trunk as sources, which fetches `EncoreKit` and compiles the bridge in a temp workspace. This is the same gate CI runs.
+
+On Xcode 27 and later, `pod lib lint` fails locally because the `EncoreKit` pod's iOS 14.0 floor is below Xcode's minimum (15.0), and lint cannot lift a dependency's deployment target. CI runs on `macos-15` (Xcode 16), where it passes. The example app's `post_install` lifts pod targets to 15.0, so `make test` is unaffected.
 
 ## Clean Rebuild
 

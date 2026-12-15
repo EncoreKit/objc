@@ -17,7 +17,7 @@ jobs:
         run: sudo gem install cocoapods --no-document
 
       - name: pod lib lint
-        run: pod lib lint EncoreObjC.podspec --allow-warnings --verbose
+        run: pod lib lint EncoreObjC.podspec --allow-warnings --verbose --sources=https://github.com/EncoreKit/cocoapods-specs.git,https://cdn.cocoapods.org/
 
   test:
     name: xcodebuild test

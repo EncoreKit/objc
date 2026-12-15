@@ -30,10 +30,6 @@
         done(nil);
     }];
 
-    [[EncoreClient shared] onPassthrough:^(NSString *placementId) {
-        NSLog(@"[ObjCDemo] passthrough for placement %@", placementId);
-    }];
-
     return YES;
 }
 

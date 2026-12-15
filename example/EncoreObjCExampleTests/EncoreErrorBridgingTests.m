@@ -22,6 +22,7 @@
     XCTestExpectation *exp = [self expectationWithDescription:@"revoke completes"];
 
     [[EncoreClient shared] revokeEntitlementsWithCompletion:^(NSError *error) {
+        XCTAssertTrue([NSThread isMainThread], @"completions must run on the main thread");
         if (error) {
             XCTAssertEqualObjects(error.domain, EncoreErrorInfo.domain,
                                   @"errors from EncoreKit must use the EncoreObjC domain");

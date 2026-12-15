@@ -21,14 +21,44 @@
     EncoreUserAttributes *attrs = [[EncoreUserAttributes alloc] init];
     attrs.email = @"bridge-test@encorekit.com";
     attrs.subscriptionTier = @"free";
+    attrs.age = @30;
+    attrs.custom = @{@"plan": @"trial"};
     XCTAssertNoThrow([[EncoreClient shared] identifyWithUserId:@"bridge-test" attributes:attrs]);
     XCTAssertNoThrow([[EncoreClient shared] setUserAttributes:attrs]);
+}
+
+- (void)testConfigureAndIdentifyFromBackgroundThreadDoNotCrash {
+    XCTestExpectation *exp = [self expectationWithDescription:@"background calls return"];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+        [[EncoreClient shared] configureWithApiKey:@"pk_test_bridge" options:nil];
+        [[EncoreClient shared] identifyWithUserId:@"bridge-test-bg" attributes:nil];
+        [[EncoreClient shared] reset];
+        [exp fulfill];
+    });
+    [self waitForExpectations:@[exp] timeout:5.0];
 }
 
 - (void)testPlacementReturnsBuilder {
     EncorePlacementBuilder *b = [[EncoreClient shared] placement:@"unit_test_placement"];
     XCTAssertNotNil(b);
     XCTAssertTrue([b isKindOfClass:[EncorePlacementBuilder class]]);
+    XCTAssertNotNil([[EncoreClient shared] placement:nil]);
+}
+
+- (void)testIsSupportedMatchesOSVersion {
+    BOOL expected = [[NSProcessInfo processInfo]
+        isOperatingSystemAtLeastVersion:(NSOperatingSystemVersion){17, 0, 0}];
+    XCTAssertEqual(EncoreClient.isSupported, expected);
+}
+
+- (void)testIsActiveCompletesOnMainThread {
+    XCTestExpectation *exp = [self expectationWithDescription:@"isActive completes"];
+    EncoreEntitlement *ent = [EncoreEntitlement freeTrialWithValue:nil unit:EncoreEntitlementUnitUnspecified];
+    [[EncoreClient shared] isActive:ent scope:EncoreEntitlementScopeVerified completion:^(BOOL active) {
+        XCTAssertTrue([NSThread isMainThread], @"completions must run on the main thread");
+        [exp fulfill];
+    }];
+    [self waitForExpectations:@[exp] timeout:10.0];
 }
 
 - (void)testEntitlementFactoryMethods {
@@ -47,13 +77,23 @@
     XCTAssertEqual(c.unit, EncoreEntitlementUnitUnspecified);
 }
 
+- (void)testPurchaseRequestModel {
+    EncorePurchaseRequest *r = [[EncorePurchaseRequest alloc] initWithProductId:@"p1"
+                                                                    placementId:@"pl"
+                                                                   promoOfferId:nil];
+    XCTAssertEqualObjects(r.productId, @"p1");
+    XCTAssertEqualObjects(r.placementId, @"pl");
+    XCTAssertNil(r.promoOfferId);
+}
+
 - (void)testPurchaseHandlerRegistration {
     XCTAssertNoThrow([[EncoreClient shared] onPurchaseRequest:^(EncorePurchaseRequest *request,
                                                                 void (^done)(NSError *)) {
         done(nil);
     }]);
-    XCTAssertNoThrow([[EncoreClient shared] onPassthrough:^(NSString *placementId) {
-        // no-op
+    XCTAssertNoThrow([[EncoreClient shared] onPurchaseRequestWithResult:^(EncorePurchaseRequest *request,
+                                                                          void (^done)(EncorePurchaseOutcome, NSError *)) {
+        done(EncorePurchaseOutcomeCancelled, nil);
     }]);
 }
 

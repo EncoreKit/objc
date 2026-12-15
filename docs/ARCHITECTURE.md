@@ -14,8 +14,8 @@ Benefits:
 
 - Swift SDK stays pure (no `NSObject` inheritance, no `@objc` constraint on public types).
 - The overlay sees only the `public` surface — `internal import OpenAPIRuntime` (SE-0409) in `EncoreKit` already ensures no generated types can leak into our bridge, even accidentally.
-- `async` / `async throws` methods get auto-generated completion-handler variants (SE-0297) — we don't hand-write those.
-- Ships as a source pod — no XCFramework slicing, no binary target, compiles at consumer install time. The wrapper is <500 LOC of thin shims.
+- Ships as source (CocoaPods pod or Swift package): no XCFramework slicing, compiles at consumer install time. The wrapper is <500 LOC of thin shims.
+- EncoreKit's facade is `@MainActor`. Every bridged method hops to the main thread itself and delivers completions there, so Obj-C callers can use any thread.
 
 ## Bridge Mapping
 
@@ -25,15 +25,20 @@ Benefits:
 |:---|:---|:---|
 | `EncoreClient` class | `Encore` class | `@objc(EncoreClient)` — avoids Swift/Obj-C name collision |
 | `+[EncoreClient shared]` | `Encore.shared` | singleton |
-| `-configureWithApiKey:options:` | `configure(apiKey:options:)` | `options:` is `EncoreOptions *` (may be `nil`) |
+| `-configureWithApiKey:options:` | `configure(apiKey:purchaseController:options:)` | `options:` is `EncoreOptions *` (may be `nil`); a registered purchase handler is passed as the controller |
 | `-identifyWithUserId:attributes:` | `identify(userId:attributes:)` | |
 | `-setUserAttributes:` | `setUserAttributes(_:)` | |
 | `-reset` | `reset()` | |
-| `-placement:` | `placement(_:)` | returns `EncorePlacementBuilder *` |
-| `-isActive:scope:completion:` | `isActive(_:in:) async -> Bool` | auto-bridged via SE-0297 |
+| `+isSupported` | `Encore.isSupported` | offers need iOS 17 |
+| `-placement:` | `Encore.placement(_:)` | returns `EncorePlacementBuilder *`; the Swift builder is made on the main thread at `show` |
+| `-[EncorePlacementBuilder showWithCompletion:]` | `show(resume:)` | result always non-nil; `NSError` only when kind is error |
+| `-[EncorePlacementBuilder showAndForget]` | `show(resume:)` | result ignored |
+| `-isActive:scope:completion:` | `isActive(_:in:) async -> Bool` | completion on main |
 | `-revokeEntitlementsWithCompletion:` | `revokeEntitlements() async throws` | NSError on failure |
-| `-onPurchaseRequest:` | `onPurchaseRequest { _ in ... }` | block signals async result via completion arg |
-| `-onPassthrough:` | `onPassthrough { _ in ... }` | |
+| `-onPurchaseRequest:` | `EncorePurchaseController` | `done(nil)` = purchased, `done(error)` = throws |
+| `-onPurchaseRequestWithResult:` | `EncorePurchaseController` | reports purchased / cancelled / pending |
+
+EncoreKit takes the purchase controller at `configure`. A handler registered before `configureWithApiKey:options:` is passed by that call; one registered after it is passed by calling `configure` again with the first key and options, which EncoreKit treats as a controller registration (it logs that it ignored the duplicate configure).
 
 ### Value Types
 
@@ -43,7 +48,7 @@ Benefits:
 | `EncoreUserAttributes` | `UserAttributes` (struct) | `@objc` class with nullable `NSString` properties + `custom: NSDictionary` |
 | `EncorePurchaseRequest` | `PurchaseRequest` (struct) | `@objc` class, all-`NSString` |
 | `EncoreEntitlement` | `Entitlement` (enum w/ associated values) | `@objc` class: `kind` NS_ENUM + nullable `NSNumber *value` + `unit` NS_ENUM |
-| `EncorePresentationResult` | `PresentationResult` (enum w/ associated values) | `@objc` class: `kind` NS_ENUM + nullable `entitlement` + `reason` NS_ENUM |
+| `EncorePresentationResult` | `PresentationResult` (enum w/ associated values) | `@objc` class: `kind` NS_ENUM + `reason` NS_ENUM + `reasonString` + `isVerified` + claimed offer's `campaignId` / `advertiserName` |
 
 ### NS_ENUMs
 
@@ -54,12 +59,26 @@ Benefits:
 | `EncoreEntitlementScope` | `EntitlementScope` (rebuilt as Int raw) |
 | `EncoreEntitlementKind` | `Entitlement` cases flattened (`freeTrial`/`discount`/`credit`) |
 | `EncoreEntitlementUnit` | `EntitlementUnit` + `.unspecified` sentinel for Swift `nil` |
-| `EncorePresentationKind` | `PresentationResult` cases (`granted`/`notGranted`) |
-| `EncoreNotGrantedReason` | `NotGrantedReason` (rebuilt as Int raw) with `.none` sentinel |
+| `EncorePresentationKind` | `granted` / `notGranted` / `error`, see below |
+| `EncoreNotGrantedReason` | `DismissReason` + `NotPresentedReason` (rebuilt as Int raw) with `.none` sentinel |
+| `EncorePurchaseOutcome` | `EncorePurchaseResult` |
+
+### Presentation result mapping
+
+| Swift `PresentationResult` | `kind` | `reasonString` |
+|:---|:---|:---|
+| `.presented`, advertiser `.verified` | granted | `verified` (`isVerified` = YES) |
+| `.presented`, advertiser `.claimed` | granted | `provisional` |
+| `.presented`, publisher `.purchased` (no claim) | granted | `purchased` |
+| `.presented`, advertiser `.failed(e)` | error | the error message |
+| `.presented`, otherwise | notGranted | the dismissal raw value (`close_button`, `swipe_dismiss`, ...) |
+| `.notPresented(.error(e))` | error | the error message |
+| `.notPresented(.notConfigured)` | error | `not_configured` |
+| `.notPresented(other)` | notGranted | `no_offers`, `unsupported_os`, `already_presenting`, `experiment_control`, `use_case_unavailable`, `disabled` |
 
 ### Errors
 
-`EncoreError` conforms to `CustomNSError`. The bridged `NSError` has:
+`EncoreError` is mapped to `NSError` by hand (`EncoreError+Bridge.swift`). The bridged `NSError` has:
 
 - `domain` = `EncoreErrorInfo.domain` (`com.encorekit.EncoreError`)
 - `code` = one of `EncoreErrorCode` raw values
@@ -85,16 +104,9 @@ Obj-C usage:
 These Swift APIs are intentionally **Swift-only**. Consumers needing them must use `EncoreKit` directly from Swift:
 
 - `Encore.isActivePublisher(for:in:)` — returns `AnyPublisher<Bool, Never>` (Combine). Obj-C consumers poll `isActive:scope:completion:` or subscribe to their own state.
-- `Encore.entitlementsDelegate` — deprecated.
-- `PlacementBuilder.onLoadingStateChange`, `onGranted`, `onNotGranted` — deprecated builder callbacks.
-- `Encore.onPurchaseComplete { StoreKit.Transaction, String in ... }` — `StoreKit.Transaction` is a Swift struct (iOS 15+ StoreKit 2). Could be surfaced as `id` (opaque) in a follow-up if needed.
-
-## Forward-Compatible Placeholders
-
-The bridge exposes a few symbols whose underlying Swift counterparts are **not yet public in the pinned `EncoreKit` binary**. They are kept so that Obj-C call sites written today don't have to change when the Swift SDK exposes them:
-
-- `EncoreOptions.unlockMode` — `UnlockMode` is still internal in `EncoreKit 1.4.42`. The `unlockMode` property is accepted but currently ignored; only `logLevel` is forwarded. When `UnlockMode` becomes public, this class will forward the value (minor bump).
-- `EncoreClient.onPurchaseRequest`'s completion signature takes only `NSError *` (no `BOOL`). The `Bool`-returning overload exists in the Swift dev source but is not in the 1.4.42 binary. When released, a minor-bump will add an `onPurchaseRequestWithResult:` variant alongside — the existing signature stays for compatibility.
+- `Encore.outcomes` — an `AsyncStream`. The `show` completion carries the same result.
+- `PlacementBuilder` copy and appearance overrides (`headline`, `cta`, `appearance`, `moment`, ...) and `makeViewController`. Copy and behavior are server-controlled; add a wrapper here if a publisher needs one.
+- `setLanguage(_:)`, `setPersonalization(_:)`, `isEnabled`, `isClaimEnabled`. `EncoreUserAttributes.language` still sets the copy language.
 
 ## Evolution
 
@@ -112,7 +124,7 @@ See root `README.md` → Compatibility and [`docs/runbooks/release.md`](runbooks
 Sources/EncoreObjC/
 ├── EncoreClient.swift              # @objc(EncoreClient) singleton facade
 ├── EncorePlacementBuilder.swift    # wraps PlacementBuilderProtocol
-├── EncoreError+Bridge.swift        # CustomNSError conformance
+├── EncoreError+Bridge.swift        # EncoreError -> NSError mapping
 ├── Enums.swift                     # NS_ENUM Int-raw mirrors
 └── Models/
     ├── EncoreEntitlement.swift

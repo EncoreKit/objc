@@ -13,8 +13,12 @@ public final class EncoreUserAttributes: NSObject {
     @objc public var countryCode: String?
     @objc public var latitude: String?
     @objc public var longitude: String?
+    /// Age in whole years (0-120). Values outside that range are dropped by EncoreKit.
+    @objc public var age: NSNumber?
     @objc public var dateOfBirth: String?
     @objc public var gender: String?
+    /// A BCP 47 tag such as "pt-BR". EncoreKit applies it as the copy language
+    /// (`Encore.setLanguage`); it is not sent as an attribute.
     @objc public var language: String?
     @objc public var subscriptionTier: String?
     @objc public var monthsSubscribed: String?
@@ -48,6 +52,7 @@ public final class EncoreUserAttributes: NSObject {
             countryCode: countryCode,
             latitude: latitude,
             longitude: longitude,
+            age: age?.intValue,
             dateOfBirth: dateOfBirth,
             gender: gender,
             language: language,

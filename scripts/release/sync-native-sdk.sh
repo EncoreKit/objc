@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check if EncoreKit on CocoaPods trunk is newer than the pin in
+# Check if the latest EncoreKit release is newer than the pin in
 # config/sdk-versions.json. If so, update the file + Package.swift and
 # stage changes (or open a PR when run in CI).
 set -euo pipefail
@@ -12,14 +12,16 @@ PACKAGE_SWIFT="$SDK_ROOT/Package.swift"
 CURRENT=$(python3 -c "import json; print(json.load(open('$VERSIONS_FILE'))['ios']['EncoreKit'])")
 echo "Current EncoreKit pin: $CURRENT"
 
-LATEST=$(pod trunk info EncoreKit 2>/dev/null \
-    | awk '/^[[:space:]]+- [0-9]+\.[0-9]+\.[0-9]+/ {gsub(/[^0-9.]/,""); print; exit}')
+# CocoaPods trunk is read-only since 2 December 2026, so the newest release is
+# read from the binary distribution's tags (the spec repo and SPM both follow it).
+LATEST=$(git ls-remote --tags --refs https://github.com/EncoreKit/ios-sdk-binary.git 'v*' \
+    | sed -E 's|.*refs/tags/v||' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
 
 if [[ -z "${LATEST:-}" ]]; then
-    echo "ERROR: Could not parse latest EncoreKit version from CocoaPods trunk" >&2
+    echo "ERROR: Could not read the latest EncoreKit version from EncoreKit/ios-sdk-binary tags" >&2
     exit 1
 fi
-echo "Latest EncoreKit on trunk: $LATEST"
+echo "Latest EncoreKit release: $LATEST"
 
 vercmp () {
     [[ "$1" == "$2" ]] && { echo 0; return; }

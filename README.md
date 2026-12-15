@@ -1,26 +1,57 @@
 # EncoreObjC
 
-Objective-C overlay for the [Encore iOS SDK](https://github.com/EncoreKit/ios-sdk). Thin wrapper — zero business logic, only `@objc`-compatible types bridged over `EncoreKit`.
+Objective-C overlay for the [Encore iOS SDK](https://github.com/EncoreKit/ios-sdk). Thin wrapper: zero business logic, only `@objc`-compatible types bridged over `EncoreKit`.
+
+## Requirements
+
+- iOS 15.0 or later to install. Offers show on iOS 17 and later; on older versions `show` completes at once with `EncorePresentationKindNotGranted` and reason `unsupported_os`, so your own fallback can run. `EncoreClient.isSupported` tells you up front.
+- Xcode 16 or later.
 
 ## Install
 
-Add to your `Podfile`:
+### Swift Package Manager
 
-```ruby
-pod 'EncoreObjC', '~> 0.1'
+In Xcode, choose **File > Add Package Dependencies...**, enter `https://github.com/EncoreKit/objc`, set the rule to **Up to Next Minor Version** from `0.2.0`, and add the **EncoreObjC** library to your app target. In a manifest:
+
+```swift
+.package(url: "https://github.com/EncoreKit/objc", .upToNextMinor(from: "0.2.0"))
 ```
 
-Then `pod install`. CocoaPods will transitively pull `EncoreKit` at the exact version this bridge was built against (see `config/sdk-versions.json`).
+SPM pulls EncoreKit (`EncoreKit/ios-sdk-binary`) at the exact version this bridge was built against.
+
+### CocoaPods
+
+Add both lines to your app target in the `Podfile`:
+
+```ruby
+pod 'EncoreObjC', '~> 0.2.0', :source => 'https://github.com/EncoreKit/cocoapods-specs.git'
+pod 'EncoreKit', :source => 'https://github.com/EncoreKit/cocoapods-specs.git'
+```
+
+Then `pod install --repo-update`. CocoaPods trunk is read-only, so EncoreObjC and EncoreKit are published to Encore's spec repo. With `:source`, CocoaPods looks for those two pods there only; your other pods still resolve from trunk. The `EncoreKit` line has no version: EncoreObjC pins the exact one.
+
+On Xcode releases whose minimum deployment target is above iOS 14 (Xcode 27 and later), the `EncoreKit` pod target fails with "deployment target ... is set to 14.0". Lift pod targets to 15.0:
+
+```ruby
+post_install do |installer|
+  installer.pods_project.targets.each do |target|
+    target.build_configurations.each do |config|
+      if config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f < 15.0
+        config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+      end
+    end
+  end
+end
+```
 
 ## Quick Start
 
 ```objc
-#import <EncoreObjC/EncoreObjC.h>
+@import EncoreObjC;
 
 // In AppDelegate didFinishLaunching:
 EncoreOptions *opts = [EncoreOptions new];
 opts.logLevel = EncoreLogLevelInfo;
-opts.unlockMode = EncoreUnlockModeOptimistic;
 [[EncoreClient shared] configureWithApiKey:@"pk_live_…" options:opts];
 
 // After auth:
@@ -31,22 +62,34 @@ attrs.email = currentUser.email;
 // Show a placement:
 [[[EncoreClient shared] placement:@"paywall_abandon"]
     showWithCompletion:^(EncorePresentationResult *result, NSError *error) {
-        if (error) { NSLog(@"[Encore] error: %@", error); return; }
-        if (result.kind == EncorePresentationKindGranted) {
-            // extend subscription, apply credit, etc.
+        switch (result.kind) {
+            case EncorePresentationKindGranted:    /* unlock; reasonString is "verified" or "provisional" */ break;
+            case EncorePresentationKindNotGranted: /* e.g. "no_offers", "close_button" */ break;
+            case EncorePresentationKindError:      NSLog(@"[Encore] %@", error); break;
         }
     }];
+
+// Check an entitlement:
+EncoreEntitlement *trial = [EncoreEntitlement freeTrialWithValue:nil unit:EncoreEntitlementUnitUnspecified];
+[[EncoreClient shared] isActive:trial scope:EncoreEntitlementScopeVerified completion:^(BOOL active) {
+    // ...
+}];
 ```
+
+Every method can be called from any thread, and every completion runs on the main thread. With CocoaPods, `#import <EncoreObjC/EncoreObjC.h>` also works; `@import EncoreObjC;` works with both installs.
 
 ## Supported Surface
 
-See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full Swift→Obj-C mapping. Swift-only APIs (`Combine.AnyPublisher`, `EncoreDelegate`) are intentionally not exposed — callers wanting those should use [EncoreKit](https://github.com/EncoreKit/ios-sdk) directly from Swift.
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full Swift→Obj-C mapping. Swift-only APIs (`Combine.AnyPublisher`, the `outcomes` async stream) are intentionally not exposed; callers wanting those should use [EncoreKit](https://github.com/EncoreKit/ios-sdk) directly from Swift.
 
 ## Compatibility
 
 | EncoreObjC | EncoreKit | iOS |
 |:-----------|:----------|:----|
+| `0.2.x`    | `2.11.0`  | 15+ (offers on 17+) |
 | `0.1.x`    | `1.4.42`  | 15+ |
+
+Upgrading from 0.1.x: see [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Development
 
@@ -54,4 +97,4 @@ See [`docs/runbooks/local-development.md`](docs/runbooks/local-development.md).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).

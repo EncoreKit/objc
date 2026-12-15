@@ -1,26 +1,27 @@
 import Foundation
 import Encore
 
+/// A placement to present. Get one from `-[EncoreClient placement:]`.
 @objc(EncorePlacementBuilder)
 public final class EncorePlacementBuilder: NSObject {
-    private let builder: any PlacementBuilderProtocol
+    private let id: String?
 
-    internal init(_ builder: any PlacementBuilderProtocol) {
-        self.builder = builder
+    internal init(id: String?) {
+        self.id = (id?.isEmpty ?? true) ? nil : id
         super.init()
     }
 
-    /// Presents the placement. Completion fires on the main thread with
-    /// either a non-nil `result` or a non-nil `NSError`.
+    /// Presents the placement and calls `completion` once, on the main thread,
+    /// when the flow ends (or at once when nothing is shown).
+    ///
+    /// `result` is never nil. `error` is non-nil only when `result.kind` is
+    /// `EncorePresentationKindError` (for example `show` before configure).
     @objc public func show(completion: @escaping (EncorePresentationResult?, NSError?) -> Void) {
-        Task {
-            do {
-                let result = try await builder.show()
+        let id = self.id
+        onMain {
+            Encore.placement(id).show { result in
                 let wrapped = EncorePresentationResult(result)
-                await MainActor.run { completion(wrapped, nil) }
-            } catch {
-                let nsError = bridgedNSError(error)
-                await MainActor.run { completion(nil, nsError) }
+                deliverOnMain { completion(wrapped, wrapped.error) }
             }
         }
     }
@@ -28,6 +29,18 @@ public final class EncorePlacementBuilder: NSObject {
     /// Fire-and-forget presentation. Obj-C: `[builder showAndForget];`
     @objc(showAndForget)
     public func fireAndForget() {
-        builder.show()
+        let id = self.id
+        onMain {
+            Encore.placement(id).show { _ in }
+        }
+    }
+}
+
+/// Calls `work` on the main thread: inline when already there, else async.
+private func deliverOnMain(_ work: @escaping () -> Void) {
+    if Thread.isMainThread {
+        work()
+    } else {
+        DispatchQueue.main.async(execute: work)
     }
 }

@@ -17,13 +17,14 @@ public enum EncoreLogLevel: Int {
     }
 }
 
-/// Reserved for when EncoreKit exposes `UnlockMode` publicly.
-/// Currently parked — `EncoreOptions.unlockMode` is accepted but ignored
-/// until the Swift SDK promotes the type to public surface.
 @objc(EncoreUnlockMode)
 public enum EncoreUnlockMode: Int {
     case optimistic = 0
     case strict     = 1
+
+    internal var swift: UnlockMode {
+        self == .strict ? .strict : .optimistic
+    }
 }
 
 @objc(EncoreEntitlementScope)
@@ -75,37 +76,85 @@ public enum EncoreEntitlementUnit: Int {
     }
 }
 
+/// What a presentation came to.
 @objc(EncorePresentationKind)
 public enum EncorePresentationKind: Int {
+    /// The user claimed an offer (or bought through it): unlock the reward.
     case granted    = 0
+    /// Nothing to unlock: no sheet was shown, or the user closed it without claiming.
     case notGranted = 1
+    /// Something failed (network, configuration, claim error). The completion's `NSError` says what.
+    case error      = 2
 }
 
+/// Why a presentation ended. Values 0-9 are kept from 0.1.x; new values are appended.
 @objc(EncoreNotGrantedReason)
 public enum EncoreNotGrantedReason: Int {
     case none               = 0
     case userTappedClose    = 1
     case userSwipedDown     = 2
+    /// Not produced by EncoreKit 2.x. Kept so the raw values stay stable.
     case userTappedOutside  = 3
     case userCancelled      = 4
     case lastOfferDeclined  = 5
     case dismissed          = 6
     case noOffersAvailable  = 7
+    /// Offers need iOS 17 or later.
     case unsupportedOS      = 8
     case experimentControl  = 9
+    case cooldown           = 10
+    case flowCompleted      = 11
+    case interrupted        = 12
+    case alreadyPresenting  = 13
+    case useCaseUnavailable = 14
+    /// The SDK is switched off for this launch (`Encore.isEnabled`).
+    case disabled           = 15
+    /// `show` ran before `configureWithApiKey:options:`.
+    case notConfigured      = 16
+    /// An error stopped the presentation; see the completion's `NSError`.
+    case error              = 17
 
-    internal init(_ swift: NotGrantedReason) {
+    internal init(_ swift: DismissReason) {
         switch swift {
         case .userTappedClose:   self = .userTappedClose
         case .userSwipedDown:    self = .userSwipedDown
-        case .userTappedOutside: self = .userTappedOutside
         case .userCancelled:     self = .userCancelled
         case .lastOfferDeclined: self = .lastOfferDeclined
         case .dismissed:         self = .dismissed
-        case .noOffersAvailable: self = .noOffersAvailable
-        case .unsupportedOS:     self = .unsupportedOS
-        case .experimentControl: self = .experimentControl
-        @unknown default:        self = .dismissed
+        case .cooldown:          self = .cooldown
+        case .flowCompleted:     self = .flowCompleted
+        case .interrupted:       self = .interrupted
+        default:                 self = .dismissed
+        }
+    }
+
+    internal init(_ swift: NotPresentedReason) {
+        switch swift {
+        case .notConfigured:      self = .notConfigured
+        case .alreadyPresenting:  self = .alreadyPresenting
+        case .unsupportedOS:      self = .unsupportedOS
+        case .noOffers:           self = .noOffersAvailable
+        case .experimentControl:  self = .experimentControl
+        case .useCaseUnavailable: self = .useCaseUnavailable
+        case .disabled:           self = .disabled
+        case .error:              self = .error
+        @unknown default:         self = .error
+        }
+    }
+}
+
+/// The result an `-onPurchaseRequestWithResult:` handler reports.
+@objc(EncorePurchaseOutcome)
+public enum EncorePurchaseOutcome: Int {
+    case purchased = 0
+    case cancelled = 1
+    case pending   = 2
+
+    internal var swift: EncorePurchaseResult {
+        switch self {
+        case .purchased: return .purchased
+        case .cancelled: return .cancelled
+        case .pending:   return .pending
         }
     }
 }
