@@ -1,171 +1,97 @@
 #!/usr/bin/env bash
-# Interactive release for EncoreObjC. Publishes to CocoaPods trunk.
+# Releases the EncoreObjC version already set in EncoreObjC.podspec on main:
+# tags it, creates the GitHub Release (SPM resolves the tag), and publishes the
+# podspec to EncoreKit/cocoapods-specs (CocoaPods trunk is read-only since
+# 2 December 2026). The version bump itself lands on main through a PR.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 SDK_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 PODSPEC="$SDK_ROOT/EncoreObjC.podspec"
+SPECS_REPO="${ENCORE_SPECS_REPO:-git@github.com:EncoreKit/cocoapods-specs.git}"
+LINT_SOURCES="https://github.com/EncoreKit/cocoapods-specs.git,https://cdn.cocoapods.org/"
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; NC='\033[0m'
 
-echo -e "${BLUE}EncoreObjC Release${NC}"
-echo ""
-
-# ------------------------------------------------------------------------
-# Step 1: Repo state
-# ------------------------------------------------------------------------
 cd "$SDK_ROOT"
+
+# Step 1: repo state
 echo -e "${BLUE}Step 1: Checking repository state...${NC}"
-
 BRANCH=$(git branch --show-current)
-if [[ "$BRANCH" != "main" ]]; then
-    echo -e "${RED}Error: must be on main (currently $BRANCH)${NC}"
-    exit 1
-fi
-
+[[ "$BRANCH" == "main" ]] || { echo -e "${RED}Error: must be on main (currently $BRANCH)${NC}"; exit 1; }
 git fetch origin main --tags
+[[ "$(git rev-parse @)" == "$(git rev-parse @{u})" ]] || { echo -e "${RED}Error: local main out of sync with origin${NC}"; exit 1; }
+git diff-index --quiet HEAD -- || { echo -e "${RED}Error: uncommitted changes${NC}"; exit 1; }
+for tool in pod gh python3; do
+    command -v "$tool" &>/dev/null || { echo -e "${RED}Error: $tool not found${NC}"; exit 1; }
+done
 
-if [[ "$(git rev-parse @)" != "$(git rev-parse @{u})" ]]; then
-    echo -e "${RED}Error: local main out of sync with remote${NC}"
+# Step 2: version from the podspec
+VERSION=$(pod ipc spec "$PODSPEC" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["version"])')
+TAG="v$VERSION"
+ENCOREKIT_PIN=$(python3 -I -c "import json,sys; print(json.load(open(sys.argv[1]))['ios']['EncoreKit'])" "$SDK_ROOT/config/sdk-versions.json")
+if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || [[ -n "$(git ls-remote origin "refs/tags/$TAG")" ]]; then
+    echo -e "${RED}Tag $TAG already exists. Bump s.version in EncoreObjC.podspec through a PR first.${NC}"
     exit 1
 fi
 
-if ! git diff-index --quiet HEAD --; then
-    echo -e "${RED}Error: uncommitted changes${NC}"
-    exit 1
-fi
+# Everything a later step needs is checked before anything is published: a dry-run push proves
+# write access to the spec repo (it is public, so a clone alone proves only read access).
+PREFLIGHT_DIR=$(mktemp -d)
+git clone --quiet --depth 1 "$SPECS_REPO" "$PREFLIGHT_DIR" \
+    || { echo -e "${RED}Error: cannot clone $SPECS_REPO${NC}"; exit 1; }
+git -C "$PREFLIGHT_DIR" push --dry-run --quiet origin HEAD \
+    || { echo -e "${RED}Error: no push access to $SPECS_REPO${NC}"; exit 1; }
+[[ ! -e "$PREFLIGHT_DIR/Specs/EncoreObjC/$VERSION" ]] \
+    || { echo -e "${RED}Error: Specs/EncoreObjC/$VERSION already exists in $SPECS_REPO${NC}"; exit 1; }
+rm -rf "$PREFLIGHT_DIR"
+gh auth status &>/dev/null \
+    || { echo -e "${RED}Error: gh is not logged in (gh auth login)${NC}"; exit 1; }
 
-if ! pod trunk me &>/dev/null; then
-    echo -e "${RED}Error: not logged in to CocoaPods trunk${NC}"
-    echo "   Run: pod trunk register <email>"
-    exit 1
-fi
+# CI must have passed on the exact commit being released. Always checked, and the
+# only lint and test gate when SKIP_LINT=1 (the Xcode 27 path).
+HEAD_SHA=$(git rev-parse HEAD)
+REQUIRED_CHECKS="pod lib lint,xcodebuild test"
+echo -e "${BLUE}Checking CI on $HEAD_SHA...${NC}"
+gh api "repos/EncoreKit/objc/commits/$HEAD_SHA/check-runs?per_page=100" \
+    | python3 -I "$SCRIPT_DIR/check-ci-green.py" "$REQUIRED_CHECKS" \
+    || { echo -e "${RED}Error: CI is not green on $HEAD_SHA (see above). Wait for it or fix it first.${NC}"; exit 1; }
+[[ -n "$(git config user.name)" && -n "$(git config user.email)" ]] \
+    || { echo -e "${RED}Error: git user.name and user.email must both be set${NC}"; exit 1; }
 
-echo -e "${GREEN}Repo clean, trunk authed${NC}"
-echo ""
-
-# ------------------------------------------------------------------------
-# Step 2: Detect current version
-# ------------------------------------------------------------------------
-echo -e "${BLUE}Step 2: Detecting current version...${NC}"
-
-CURRENT_TAG=$(git tag -l "v*" --sort=-v:refname | head -n 1)
-CURRENT_TAG=${CURRENT_TAG:-v0.0.0}
-CURRENT="${CURRENT_TAG#v}"
-echo "   Current: v$CURRENT"
-
-IFS='.' read -r CUR_MAJ CUR_MIN CUR_PAT <<< "$CURRENT"
-echo ""
-
-# ------------------------------------------------------------------------
-# Step 3: Prompt for new version
-# ------------------------------------------------------------------------
-echo -e "${BLUE}Step 3: Enter new version${NC}"
-echo -e "   patch -> v$CUR_MAJ.$CUR_MIN.$((CUR_PAT + 1))"
-echo -e "   minor -> v$CUR_MAJ.$((CUR_MIN + 1)).0"
-echo -e "   major -> v$((CUR_MAJ + 1)).0.0"
-echo ""
-read -p "Enter version (X.Y.Z or shortcut): " INPUT
-
-case "$INPUT" in
-    patch) NEW_MAJ=$CUR_MAJ; NEW_MIN=$CUR_MIN; NEW_PAT=$((CUR_PAT + 1)) ;;
-    minor) NEW_MAJ=$CUR_MAJ; NEW_MIN=$((CUR_MIN + 1)); NEW_PAT=0 ;;
-    major) NEW_MAJ=$((CUR_MAJ + 1)); NEW_MIN=0; NEW_PAT=0 ;;
-    *)
-        INPUT="${INPUT#v}"
-        if ! [[ "$INPUT" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo -e "${RED}Invalid format. Expected X.Y.Z${NC}"
-            exit 1
-        fi
-        IFS='.' read -r NEW_MAJ NEW_MIN NEW_PAT <<< "$INPUT"
-        ;;
-esac
-
-NEW="$NEW_MAJ.$NEW_MIN.$NEW_PAT"
-NEW_TAG="v$NEW"
-
-CURRENT_WEIGHT=$(( CUR_MAJ * 1000000 + CUR_MIN * 1000 + CUR_PAT ))
-NEW_WEIGHT=$(( NEW_MAJ * 1000000 + NEW_MIN * 1000 + NEW_PAT ))
-if [[ "$NEW_WEIGHT" -le "$CURRENT_WEIGHT" ]]; then
-    echo -e "${RED}New version must be > current${NC}"
-    exit 1
-fi
-
-echo ""
-echo -e "${GREEN}Next version: $NEW_TAG${NC}"
-echo ""
-
-# ------------------------------------------------------------------------
-# Step 4: Show commit log
-# ------------------------------------------------------------------------
-echo -e "${BLUE}Step 4: Commits since $CURRENT_TAG:${NC}"
-if [[ "$CURRENT_TAG" == "v0.0.0" ]]; then
-    git log --oneline | head -20
-else
-    git log --oneline "$CURRENT_TAG"..HEAD | head -20
-fi
-echo ""
-
-# ------------------------------------------------------------------------
-# Step 5: Confirm
-# ------------------------------------------------------------------------
-ENCOREKIT_PIN=$(python3 -c "import json; print(json.load(open('$SDK_ROOT/config/sdk-versions.json'))['ios']['EncoreKit'])")
-echo -e "${YELLOW}Step 5: Confirm release${NC}"
-echo "   EncoreObjC:  $CURRENT_TAG -> $NEW_TAG"
-echo "   EncoreKit:   $ENCOREKIT_PIN (pinned)"
-echo "   Target:      CocoaPods trunk (pod 'EncoreObjC')"
-echo ""
+echo -e "${YELLOW}Release EncoreObjC $TAG (EncoreKit $ENCOREKIT_PIN) from $(git rev-parse --short HEAD)${NC}"
 read -p "Proceed? (yes/no): " CONFIRM
 [[ "$CONFIRM" == "yes" ]] || { echo -e "${RED}Cancelled${NC}"; exit 1; }
-echo ""
 
-# ------------------------------------------------------------------------
-# Step 6: Update podspec
-# ------------------------------------------------------------------------
-echo -e "${BLUE}Step 6: Updating podspec to $NEW...${NC}"
-sed -i.bak "s/^  s\.version[[:space:]]*=.*/  s.version          = \"$NEW\"/" "$PODSPEC"
-rm "$PODSPEC.bak"
-echo -e "${GREEN}Podspec updated${NC}"
-echo ""
-
-# ------------------------------------------------------------------------
-# Step 7: Lint
-# ------------------------------------------------------------------------
-echo -e "${BLUE}Step 7: pod lib lint${NC}"
-cd "$SDK_ROOT"
-pod lib lint EncoreObjC.podspec --allow-warnings
-echo -e "${GREEN}Lint passed${NC}"
-echo ""
-
-# ------------------------------------------------------------------------
-# Step 8: Commit, tag, push
-# ------------------------------------------------------------------------
-echo -e "${BLUE}Step 8: Commit + tag + push${NC}"
-
-# Defensive: a tag collision would silently let a stale podspec version
-# ship. Abort with a clear remediation before we touch anything.
-if git rev-parse -q --verify "refs/tags/$NEW_TAG" >/dev/null; then
-    echo -e "${RED}Tag $NEW_TAG already exists locally.${NC}"
-    echo "   Delete with: git tag -d $NEW_TAG && git push origin :refs/tags/$NEW_TAG"
-    exit 1
+# Step 3: lint (needs Xcode 16; see docs/runbooks/local-development.md for Xcode 27)
+if [[ "${SKIP_LINT:-}" != "1" ]]; then
+    echo -e "${BLUE}Step 3: pod lib lint${NC}"
+    pod lib lint "$PODSPEC" --allow-warnings --sources="$LINT_SOURCES"
 fi
 
-git add EncoreObjC.podspec
-git commit -m "Release $NEW_TAG"
-git tag -a "$NEW_TAG" -m "Release $NEW_TAG"
-git push origin main
-git push origin "$NEW_TAG"
-echo -e "${GREEN}Pushed${NC}"
-echo ""
+# Step 4: tag + GitHub Release
+echo -e "${BLUE}Step 4: Tag $TAG and GitHub Release${NC}"
+git tag -a "$TAG" -m "Release $TAG"
+git push origin "$TAG"
+gh release create "$TAG" --repo EncoreKit/objc --title "Release $TAG" --notes "EncoreObjC $VERSION, built against EncoreKit $ENCOREKIT_PIN. See CHANGELOG.md."
 
-# ------------------------------------------------------------------------
-# Step 9: pod trunk push
-# ------------------------------------------------------------------------
-echo -e "${BLUE}Step 9: pod trunk push${NC}"
-pod trunk push EncoreObjC.podspec --allow-warnings
-echo -e "${GREEN}Published to CocoaPods trunk${NC}"
-echo ""
+# Step 5: podspec JSON to the spec repo (a published spec is never replaced)
+echo -e "${BLUE}Step 5: Publish podspec to $SPECS_REPO${NC}"
+SPECS_DIR=$(mktemp -d)
+git clone --quiet --depth 1 "$SPECS_REPO" "$SPECS_DIR"
+SPEC_PATH="Specs/EncoreObjC/$VERSION/EncoreObjC.podspec.json"
+if [[ -e "$SPECS_DIR/$SPEC_PATH" ]]; then
+    echo -e "${RED}$SPEC_PATH already exists in $SPECS_REPO. Compare it by hand (clone kept at $SPECS_DIR)${NC}"
+    exit 1
+fi
+mkdir -p "$(dirname "$SPECS_DIR/$SPEC_PATH")"
+pod ipc spec "$PODSPEC" > "$SPECS_DIR/$SPEC_PATH"
+git -C "$SPECS_DIR" add "$SPEC_PATH"
+git -C "$SPECS_DIR" -c user.name="$(git config user.name)" -c user.email="$(git config user.email)" \
+    commit --quiet -m "EncoreObjC $VERSION"
+git -C "$SPECS_DIR" push --quiet origin HEAD
+rm -rf "$SPECS_DIR"
 
-echo ""
-echo -e "${GREEN}Release $NEW_TAG complete${NC}"
-echo "   Install: pod 'EncoreObjC', '~> ${NEW_MAJ}.${NEW_MIN}'"
+echo -e "${GREEN}Release $TAG complete${NC}"
+echo "   SPM:       .package(url: \"https://github.com/EncoreKit/objc\", .upToNextMinor(from: \"$VERSION\"))"
+echo "   CocoaPods: pod 'EncoreObjC', '~> $VERSION', :source => 'https://github.com/EncoreKit/cocoapods-specs.git'"

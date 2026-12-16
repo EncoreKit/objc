@@ -1,12 +1,7 @@
 import Foundation
 import Encore
 
-/// Wrapper for SDK configuration options.
-///
-/// Note: `unlockMode` is accepted but currently ignored — the public 1.4.x
-/// `EncoreKit` surface only exposes `logLevel` via
-/// `configure(apiKey:logLevel:)`. When EncoreKit promotes `UnlockMode` to a
-/// public API, this class will forward the value. See `ARCHITECTURE.md`.
+/// Wrapper for `Encore.Options`: log level and unlock mode.
 @objc(EncoreOptions)
 public final class EncoreOptions: NSObject {
     @objc public var logLevel: EncoreLogLevel

@@ -44,6 +44,19 @@
 - (void)testPresentationKindRawValues {
     XCTAssertEqual(EncorePresentationKindGranted,    0);
     XCTAssertEqual(EncorePresentationKindNotGranted, 1);
+    XCTAssertEqual(EncorePresentationKindError,      2);
+    XCTAssertEqual(EncorePresentationKindPendingVerification, 3);
+}
+
+- (void)testUseCaseRawValues {
+    XCTAssertEqual(EncoreUseCaseReduceChurn, 0);
+    XCTAssertEqual(EncoreUseCaseRewardUsers, 1);
+}
+
+- (void)testPurchaseOutcomeRawValues {
+    XCTAssertEqual(EncorePurchaseOutcomePurchased, 0);
+    XCTAssertEqual(EncorePurchaseOutcomeCancelled, 1);
+    XCTAssertEqual(EncorePurchaseOutcomePending,   2);
 }
 
 - (void)testNotGrantedReasonRawValues {
@@ -57,6 +70,14 @@
     XCTAssertEqual(EncoreNotGrantedReasonNoOffersAvailable, 7);
     XCTAssertEqual(EncoreNotGrantedReasonUnsupportedOS,     8);
     XCTAssertEqual(EncoreNotGrantedReasonExperimentControl, 9);
+    XCTAssertEqual(EncoreNotGrantedReasonCooldown,           10);
+    XCTAssertEqual(EncoreNotGrantedReasonFlowCompleted,      11);
+    XCTAssertEqual(EncoreNotGrantedReasonInterrupted,        12);
+    XCTAssertEqual(EncoreNotGrantedReasonAlreadyPresenting,  13);
+    XCTAssertEqual(EncoreNotGrantedReasonUseCaseUnavailable, 14);
+    XCTAssertEqual(EncoreNotGrantedReasonDisabled,           15);
+    XCTAssertEqual(EncoreNotGrantedReasonNotConfigured,      16);
+    XCTAssertEqual(EncoreNotGrantedReasonError,              17);
 }
 
 - (void)testErrorCodeRawValues {

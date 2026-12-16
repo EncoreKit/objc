@@ -1,5 +1,9 @@
 name: Release
 
+# Validates a release tag. Publishing is a commit of the podspec JSON to
+# EncoreKit/cocoapods-specs (CocoaPods trunk is read-only since 2 December 2026);
+# see docs/runbooks/release.md.
+
 on:
   push:
     tags:
@@ -16,19 +20,4 @@ jobs:
         run: sudo gem install cocoapods --no-document
 
       - name: pod lib lint
-        run: pod lib lint EncoreObjC.podspec --allow-warnings
-
-  publish:
-    name: Publish to CocoaPods trunk
-    runs-on: macos-15
-    needs: validate
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install CocoaPods
-        run: sudo gem install cocoapods --no-document
-
-      - name: pod trunk push
-        env:
-          COCOAPODS_TRUNK_TOKEN: ${{ secrets.COCOAPODS_TRUNK_TOKEN }}
-        run: pod trunk push EncoreObjC.podspec --allow-warnings
+        run: pod lib lint EncoreObjC.podspec --allow-warnings --sources=https://github.com/EncoreKit/cocoapods-specs.git,https://cdn.cocoapods.org/

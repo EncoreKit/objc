@@ -34,7 +34,8 @@ jobs:
           if [[ -n "$INPUT_VERSION" ]]; then
             VERSION="$INPUT_VERSION"
           else
-            VERSION=$(pod trunk info EncoreKit | awk '/^[[:space:]]+- [0-9]+\.[0-9]+\.[0-9]+/ {gsub(/[^0-9.]/,""); print; exit}')
+            VERSION=$(git ls-remote --tags --refs https://github.com/EncoreKit/ios-sdk-binary.git 'v*' \
+              | sed -E 's|.*refs/tags/v||' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
           fi
           if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Invalid version '$VERSION' (expected X.Y.Z)"
@@ -51,17 +52,28 @@ jobs:
         env:
           CURRENT_VERSION: ${{ steps.resolve.outputs.current }}
           TARGET_VERSION: ${{ steps.resolve.outputs.target }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           if [[ "$CURRENT_VERSION" == "$TARGET_VERSION" ]]; then
             echo "needed=false" >> "$GITHUB_OUTPUT"
-            echo "EncoreKit pin already at $TARGET_VERSION — no bump."
+            echo "EncoreKit pin already at $TARGET_VERSION, no bump."
+            exit 0
+          fi
+          # Only an explicitly requested version may move the pin backwards.
+          # The auto-resolved latest tag never downgrades.
+          OLDEST=$(printf '%s\n%s\n' "$CURRENT_VERSION" "$TARGET_VERSION" | sort -t. -k1,1n -k2,2n -k3,3n | head -n 1)
+          if [[ -z "$INPUT_VERSION" && "$OLDEST" == "$TARGET_VERSION" ]]; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+            echo "Latest release ($TARGET_VERSION) is older than the pin ($CURRENT_VERSION), no bump."
           else
             echo "needed=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Update pin files
         if: steps.check.outputs.needed == 'true'
-        run: bash scripts/release/sync-native-sdk.sh
+        env:
+          TARGET_VERSION: ${{ steps.resolve.outputs.target }}
+        run: bash scripts/release/sync-native-sdk.sh "$TARGET_VERSION"
 
       - name: Branch + commit + PR
         if: steps.check.outputs.needed == 'true'
@@ -90,6 +102,7 @@ jobs:
 
           ## Verify
           - [ ] CI green (pod lib lint + xcodebuild test)
-          - [ ] Release a patch version of EncoreObjC after merge" \
+          - [ ] In this PR, before merging: bump \`s.version\` in \`EncoreObjC.podspec\`, add the \`CHANGELOG.md\` entry and update the README compatibility table (see docs/runbooks/release.md)
+          - [ ] After merge: \`make release\` from an up-to-date main" \
             --base main \
             --head "$BRANCH"

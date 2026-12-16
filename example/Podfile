@@ -3,6 +3,8 @@ use_frameworks!
 
 target 'EncoreObjCExample' do
   pod 'EncoreObjC', :path => '../'
+  # EncoreKit 2.x is published to Encore's spec repo (CocoaPods trunk is read-only).
+  pod 'EncoreKit', :source => 'https://github.com/EncoreKit/cocoapods-specs.git'
 
   target 'EncoreObjCExampleTests' do
     inherit! :search_paths

@@ -1,0 +1,161 @@
+import XCTest
+import UIKit
+import Encore
+@testable import EncoreObjC
+
+/// EncoreKit has a deprecated `EncorePresentationResult` typealias; name the bridge class explicitly.
+private typealias BridgeResult = EncoreObjC.EncorePresentationResult
+
+/// Stands in for EncoreKit's placement builder: records what the bridge hands it
+/// and ends the presentation with `result`.
+@MainActor
+private final class FakePlacementBuilder: PlacementBuilderProtocol {
+    let id: String
+    let result: PresentationResult
+    private(set) var receivedUseCase: UseCase?
+    private(set) var showCount = 0
+
+    init(id: String?, result: PresentationResult) {
+        self.id = id ?? ""
+        self.result = result
+    }
+
+    func show() async -> PresentationResult {
+        showCount += 1
+        return result
+    }
+    func show(resume: @escaping @Sendable (PresentationResult) -> Void) {
+        showCount += 1
+        resume(result)
+    }
+    func onLoadingStateChange(_ callback: @escaping @Sendable (Bool) -> Void) -> Self { self }
+    func useCase(_ useCase: UseCase) -> Self {
+        receivedUseCase = useCase
+        return self
+    }
+    func headline(_ text: String) -> Self { self }
+    func subheadline(_ text: String) -> Self { self }
+}
+
+@MainActor
+final class EncorePlacementBuilderTests: XCTestCase {
+
+    private let offer = ClaimedOffer(offerId: "o1", campaignId: "c1", advertiserName: "Brand", transactionId: "t1")
+    private var fakes: [FakePlacementBuilder] = []
+    private var receivedIds: [String?] = []
+
+    /// A bridge builder whose EncoreKit builder is a fake ending in `result`.
+    private func makeBuilder(id: String? = "p",
+                             result: PresentationResult = .notPresented(.noOffers),
+                             unlock: UnlockMode = .optimistic) -> EncorePlacementBuilder {
+        EncorePlacementBuilder(
+            id: id,
+            makeSwiftBuilder: { [unowned self] id in
+                self.receivedIds.append(id)
+                let fake = FakePlacementBuilder(id: id, result: result)
+                self.fakes.append(fake)
+                return fake
+            },
+            unlockMode: { unlock }
+        )
+    }
+
+    private func show(_ builder: EncorePlacementBuilder) -> (BridgeResult?, NSError?) {
+        let exp = expectation(description: "show completes")
+        var delivered: (BridgeResult?, NSError?) = (nil, nil)
+        var calls = 0
+        builder.show { result, error in
+            XCTAssertTrue(Thread.isMainThread)
+            calls += 1
+            delivered = (result, error)
+            exp.fulfill()
+        }
+        wait(for: [exp], timeout: 2)
+        XCTAssertEqual(calls, 1, "show completes exactly once")
+        return delivered
+    }
+
+    func testUseCaseDefaultsToNil() {
+        XCTAssertNil(EncorePlacementBuilder(id: "p").currentUseCase)
+    }
+
+    func testUseCaseIsStoredAndChains() {
+        let builder = EncorePlacementBuilder(id: "p")
+        XCTAssertTrue(builder.useCase(.rewardUsers) === builder)
+        XCTAssertEqual(builder.currentUseCase, .rewardUsers)
+    }
+
+    func testEveryUseCaseReachesEncoreKit() {
+        let expected: [(EncoreUseCase, UseCase)] = [(.reduceChurn, .reduceChurn), (.rewardUsers, .rewardUsers)]
+        XCTAssertEqual(expected.count, UseCase.allCases.count, "bridge every EncoreKit use case")
+        for (objc, swift) in expected {
+            fakes = []
+            _ = show(makeBuilder().useCase(objc))
+            XCTAssertEqual(fakes.count, 1)
+            XCTAssertEqual(fakes.first?.receivedUseCase, swift, "\(objc.rawValue)")
+            XCTAssertEqual(fakes.first?.showCount, 1)
+        }
+    }
+
+    func testFireAndForgetForwardsTheUseCase() {
+        makeBuilder().useCase(.rewardUsers).fireAndForget()
+        XCTAssertEqual(fakes.first?.receivedUseCase, .rewardUsers)
+        XCTAssertEqual(fakes.first?.showCount, 1)
+    }
+
+    func testNoUseCaseLeavesEncoreKitsDefault() {
+        _ = show(makeBuilder())
+        XCTAssertEqual(fakes.count, 1)
+        XCTAssertNil(fakes.first?.receivedUseCase)
+    }
+
+    func testPlacementIdReachesEncoreKitAndEmptyIsNil() {
+        _ = show(makeBuilder(id: "level_end"))
+        _ = show(makeBuilder(id: ""))
+        _ = show(makeBuilder(id: nil))
+        XCTAssertEqual(receivedIds, ["level_end", nil, nil])
+    }
+
+    func testStrictShowDoesNotGrantAnUnverifiedClaim() {
+        let claimed = PresentationResult.presented(.init(advertiser: .claimed(offer), publisher: .notAttempted,
+                                                         dismissal: .userSwipedDown))
+        let (strict, strictError) = show(makeBuilder(result: claimed, unlock: .strict))
+        XCTAssertEqual(strict?.kind, .pendingVerification)
+        XCTAssertEqual(strict?.reasonString, "claimed")
+        XCTAssertNil(strictError)
+
+        let (optimistic, _) = show(makeBuilder(result: claimed, unlock: .optimistic))
+        XCTAssertEqual(optimistic?.kind, .granted)
+        XCTAssertEqual(optimistic?.reasonString, "claimed")
+    }
+
+    func testErrorResultDeliversTheNSError() {
+        let (result, error) = show(makeBuilder(result: .notPresented(.notConfigured)))
+        XCTAssertEqual(result?.kind, .error)
+        XCTAssertEqual(error?.domain, EncoreObjC.EncoreErrorInfo.domain)
+    }
+
+    /// Writes and reads the use case from many threads at once. CI runs the package
+    /// tests under the Thread Sanitizer, which fails this test on an unsynchronized
+    /// read or write. Without it the test still checks that no read sees a value
+    /// that was never written (the use case is set before the concurrent phase, so
+    /// nil is impossible) and that the last write wins.
+    func testConcurrentUseCaseWritesAndReadsAreSafe() {
+        let builder = EncorePlacementBuilder(id: "p")
+        builder.useCase(.reduceChurn)
+        let lock = NSLock()
+        var nilReads = 0
+        DispatchQueue.concurrentPerform(iterations: 10_000) { i in
+            if i.isMultiple(of: 2) {
+                builder.useCase(i.isMultiple(of: 4) ? .reduceChurn : .rewardUsers)
+            } else if builder.currentUseCase == nil {
+                lock.lock(); nilReads += 1; lock.unlock()
+            }
+        }
+        XCTAssertEqual(nilReads, 0)
+        builder.useCase(.rewardUsers)
+        XCTAssertEqual(builder.currentUseCase, .rewardUsers)
+        builder.useCase(.reduceChurn)
+        XCTAssertEqual(builder.currentUseCase, .reduceChurn)
+    }
+}

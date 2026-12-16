@@ -57,18 +57,23 @@
 - (void)presentPlacement:(id)sender {
     [[[EncoreClient shared] placement:@"paywall_demo"]
         showWithCompletion:^(EncorePresentationResult *result, NSError *error) {
-            if (error) {
-                self.statusLabel.text = [NSString stringWithFormat:@"Error: %@", error.localizedDescription];
-                return;
-            }
-            if (result.kind == EncorePresentationKindGranted) {
-                self.statusLabel.text = [NSString stringWithFormat:@"Granted: kind=%ld value=%@ unit=%ld",
-                                         (long)result.entitlement.kind,
-                                         result.entitlement.value,
-                                         (long)result.entitlement.unit];
-            } else {
-                self.statusLabel.text = [NSString stringWithFormat:@"Not granted. reason=%ld",
-                                         (long)result.reason];
+            switch (result.kind) {
+                case EncorePresentationKindGranted:
+                    self.statusLabel.text = [NSString stringWithFormat:@"Granted (%@) campaign=%@",
+                                             result.reasonString, result.campaignId];
+                    break;
+                case EncorePresentationKindPendingVerification:
+                    // Strict unlock mode: claimed, not verified yet. Do not unlock.
+                    self.statusLabel.text = [NSString stringWithFormat:@"Pending verification campaign=%@",
+                                             result.campaignId];
+                    break;
+                case EncorePresentationKindNotGranted:
+                    self.statusLabel.text = [NSString stringWithFormat:@"Not granted: %@ (%ld)",
+                                             result.reasonString, (long)result.reason];
+                    break;
+                case EncorePresentationKindError:
+                    self.statusLabel.text = [NSString stringWithFormat:@"Error: %@", error.localizedDescription];
+                    break;
             }
         }];
 }

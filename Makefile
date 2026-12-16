@@ -24,8 +24,8 @@ help:
 	@echo "  nuke                       Full clean: DerivedData + Pods + build dirs"
 	@echo ""
 	@echo "Release:"
-	@echo "  sync-native-sdk            Bump EncoreKit pin if trunk has newer"
-	@echo "  release                    Interactive release: bump version, tag, pod trunk push"
+	@echo "  sync-native-sdk            Bump EncoreKit pin if a newer release exists"
+	@echo "  release                    Tag the podspec version, GitHub Release, publish to EncoreKit/cocoapods-specs"
 	@echo ""
 	@echo "Current version: $(VERSION)"
 
