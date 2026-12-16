@@ -62,6 +62,11 @@
                     self.statusLabel.text = [NSString stringWithFormat:@"Granted (%@) campaign=%@",
                                              result.reasonString, result.campaignId];
                     break;
+                case EncorePresentationKindPendingVerification:
+                    // Strict unlock mode: claimed, not verified yet. Do not unlock.
+                    self.statusLabel.text = [NSString stringWithFormat:@"Pending verification campaign=%@",
+                                             result.campaignId];
+                    break;
                 case EncorePresentationKindNotGranted:
                     self.statusLabel.text = [NSString stringWithFormat:@"Not granted: %@ (%ld)",
                                              result.reasonString, (long)result.reason];

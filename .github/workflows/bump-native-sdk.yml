@@ -102,6 +102,7 @@ jobs:
 
           ## Verify
           - [ ] CI green (pod lib lint + xcodebuild test)
-          - [ ] Release a patch version of EncoreObjC after merge" \
+          - [ ] In this PR, before merging: bump \`s.version\` in \`EncoreObjC.podspec\`, add the \`CHANGELOG.md\` entry and update the README compatibility table (see docs/runbooks/release.md)
+          - [ ] After merge: \`make release\` from an up-to-date main" \
             --base main \
             --head "$BRANCH"

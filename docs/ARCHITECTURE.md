@@ -60,20 +60,23 @@ EncoreKit takes the purchase controller at `configure`. A handler registered bef
 | `EncoreEntitlementScope` | `EntitlementScope` (rebuilt as Int raw) |
 | `EncoreEntitlementKind` | `Entitlement` cases flattened (`freeTrial`/`discount`/`credit`) |
 | `EncoreEntitlementUnit` | `EntitlementUnit` + `.unspecified` sentinel for Swift `nil` |
-| `EncorePresentationKind` | `granted` / `notGranted` / `error`, see below |
+| `EncorePresentationKind` | `granted` / `notGranted` / `error` / `pendingVerification`, see below |
 | `EncoreNotGrantedReason` | `DismissReason` + `NotPresentedReason` (rebuilt as Int raw) with `.none` sentinel |
 | `EncorePurchaseOutcome` | `EncorePurchaseResult` |
 | `EncoreUseCase` | `UseCase` |
 
 ### Presentation result mapping
 
-Reason strings are EncoreKit's wire values, the same ones the React Native and Flutter bridges report. A `provisional` grant is a claim the server has not confirmed yet; apps on `EncoreUnlockModeStrict` do not unlock on it, and check `isActive:scope:completion:` with the verified scope to learn when the server confirms it.
+The mapping depends on the configured unlock mode only for an advertiser `.claimed` outcome. EncoreKit 2.11.0 reports the same `AdvertiserOutcome` in both modes, and in strict mode it stages `.claimed` before verification polls, so a sheet closed mid-poll ends on `.claimed`. The bridge reports that as `pendingVerification`, never `granted`. This keeps the claim distinct from both a grant and "nothing claimed", as the React Native and Flutter bridges do (they pass `advertiser.type == "claimed"` through and the app decides). Apps check `isActive:scope:completion:` with the verified scope to learn when the server confirms it.
+
+`reasonString` values: `verified` and `claimed` match the advertiser stage names React Native and Flutter report (`advertiser.type`); `purchased` matches their publisher outcome; not-granted strings are the `DismissReason` and `NotPresentedReason` wire values; error strings are the error type. The React Native and Flutter bridges return the structured outcome rather than one reason string, so this single string is specific to Obj-C.
 
 | Swift `PresentationResult` | `kind` | `reasonString` |
 |:---|:---|:---|
 | `.presented`, advertiser `.verified` | granted | `verified` (`isVerified` = YES) |
-| `.presented`, advertiser `.claimed` | granted | `provisional` |
-| `.presented`, publisher `.purchased` (no claim, including a failed one) | granted | `purchased` |
+| `.presented`, advertiser `.claimed`, optimistic mode | granted | `claimed` |
+| `.presented`, publisher `.purchased` (no claim, a failed claim, or a strict unverified claim) | granted | `purchased` |
+| `.presented`, advertiser `.claimed`, strict mode | pendingVerification | `claimed` |
 | `.presented`, advertiser `.failed(e)` | error | the error type (`network_error`, ...) |
 | `.presented`, otherwise | notGranted | the dismissal raw value (`close_button`, `swipe_dismiss`, ...) |
 | `.notPresented(.error(e))` | error | the error type (`network_error`, ...) |
@@ -108,7 +111,7 @@ Obj-C usage:
 These Swift APIs are intentionally **Swift-only**. Consumers needing them must use `EncoreKit` directly from Swift:
 
 - `Encore.isActivePublisher(for:in:)` — returns `AnyPublisher<Bool, Never>` (Combine). Obj-C consumers poll `isActive:scope:completion:` or subscribe to their own state.
-- `Encore.outcomes` — an `AsyncStream`. The `show` completion carries the same result.
+- `Encore.outcomes` — an `AsyncStream`. The `show` completion carries each presentation's result, but not the stream's other events: no `strictUnlockVerified` (a strict claim verified after its flow ended, possibly on a later launch) and no outcome for a presentation started outside this bridge. Obj-C apps on strict mode learn of a later verification by checking `isActive:scope:completion:` with `EncoreEntitlementScopeVerified`.
 - `PlacementBuilder` copy and appearance overrides (`headline`, `cta`, `appearance`, `moment`, ...), `prefetch`, `hasOffers` and `makeViewController`. Copy and behavior are server-controlled; add a wrapper here if a publisher needs one.
 - `setLanguage(_:)`, `setPersonalization(_:)`, `isEnabled`, `isClaimEnabled`. `EncoreUserAttributes.language` still sets the copy language.
 

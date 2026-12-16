@@ -9,9 +9,17 @@ public final class EncorePlacementBuilder: NSObject {
     /// the selected use case goes through `lock`.
     private let lock = NSLock()
     private var selectedUseCase: EncoreUseCase?
+    /// Makes EncoreKit's builder for a placement id. Main actor only.
+    private let makeSwiftBuilder: @MainActor (String?) -> any PlacementBuilderProtocol
+    /// The unlock mode EncoreKit was configured with, read when a result arrives. Main actor only.
+    private let unlockMode: @MainActor () -> UnlockMode
 
-    internal init(id: String?) {
+    internal init(id: String?,
+                  makeSwiftBuilder: @escaping @MainActor (String?) -> any PlacementBuilderProtocol = { Encore.placement($0) },
+                  unlockMode: @escaping @MainActor () -> UnlockMode = { EncoreClient.shared.configuredUnlockMode }) {
         self.id = (id?.isEmpty ?? true) ? nil : id
+        self.makeSwiftBuilder = makeSwiftBuilder
+        self.unlockMode = unlockMode
         super.init()
     }
 
@@ -37,7 +45,7 @@ public final class EncorePlacementBuilder: NSObject {
     /// The Swift builder for this presentation. Main actor only.
     @MainActor
     private func makeBuilder(_ useCase: EncoreUseCase?) -> any PlacementBuilderProtocol {
-        let builder = Encore.placement(id)
+        let builder = makeSwiftBuilder(id)
         guard let useCase else { return builder }
         return builder.useCase(useCase.swift)
     }
@@ -47,12 +55,16 @@ public final class EncorePlacementBuilder: NSObject {
     ///
     /// `result` is never nil. `error` is non-nil only when `result.kind` is
     /// `EncorePresentationKindError` (for example `show` before configure).
+    /// Unlock only on `EncorePresentationKindGranted`: with `EncoreUnlockModeStrict`
+    /// an unverified claim comes back as `EncorePresentationKindPendingVerification`.
     @objc public func show(completion: @escaping (EncorePresentationResult?, NSError?) -> Void) {
         let useCase = currentUseCase
         onMain {
             self.makeBuilder(useCase).show { result in
-                let wrapped = EncorePresentationResult(result)
-                deliverOnMain { completion(wrapped, wrapped.error) }
+                onMain {
+                    let wrapped = EncorePresentationResult(result, unlockMode: self.unlockMode())
+                    completion(wrapped, wrapped.error)
+                }
             }
         }
     }
@@ -64,14 +76,5 @@ public final class EncorePlacementBuilder: NSObject {
         onMain {
             self.makeBuilder(useCase).show { _ in }
         }
-    }
-}
-
-/// Calls `work` on the main thread: inline when already there, else async.
-private func deliverOnMain(_ work: @escaping () -> Void) {
-    if Thread.isMainThread {
-        work()
-    } else {
-        DispatchQueue.main.async(execute: work)
     }
 }

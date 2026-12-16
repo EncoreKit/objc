@@ -47,6 +47,15 @@ git -C "$PREFLIGHT_DIR" push --dry-run --quiet origin HEAD \
 rm -rf "$PREFLIGHT_DIR"
 gh auth status &>/dev/null \
     || { echo -e "${RED}Error: gh is not logged in (gh auth login)${NC}"; exit 1; }
+
+# CI must have passed on the exact commit being released. Always checked, and the
+# only lint and test gate when SKIP_LINT=1 (the Xcode 27 path).
+HEAD_SHA=$(git rev-parse HEAD)
+REQUIRED_CHECKS="pod lib lint,xcodebuild test"
+echo -e "${BLUE}Checking CI on $HEAD_SHA...${NC}"
+gh api "repos/EncoreKit/objc/commits/$HEAD_SHA/check-runs?per_page=100" \
+    | python3 -I "$SCRIPT_DIR/check-ci-green.py" "$REQUIRED_CHECKS" \
+    || { echo -e "${RED}Error: CI is not green on $HEAD_SHA (see above). Wait for it or fix it first.${NC}"; exit 1; }
 [[ -n "$(git config user.name)" && -n "$(git config user.email)" ]] \
     || { echo -e "${RED}Error: git user.name and user.email must both be set${NC}"; exit 1; }
 

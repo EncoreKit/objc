@@ -11,7 +11,7 @@ EncoreObjC ships two ways from one git tag:
 |:---|:---|
 | Push access to `EncoreKit/objc` tags and `EncoreKit/cocoapods-specs` | The spec repo is written over `git@github.com:` (override with `ENCORE_SPECS_REPO`). |
 | `gh` authenticated | Creates the GitHub Release. |
-| Xcode 16 for the lint step | On Xcode 27, run with `SKIP_LINT=1` and rely on CI's lint (see `local-development.md`). |
+| Xcode 16 for the lint step | On Xcode 27, run with `SKIP_LINT=1` and rely on CI's lint (see `local-development.md`). The script refuses to release unless `pod lib lint` and `xcodebuild test` passed on HEAD in CI. |
 
 ## Versioning
 
@@ -28,7 +28,7 @@ While the major version is 0, a minor bump may change or remove an `@objc` symbo
    make release
    ```
 
-   `scripts/release/publish-release.sh` reads the version from the podspec, lints, tags `vX.Y.Z`, pushes the tag, creates the GitHub Release, and commits `Specs/EncoreObjC/X.Y.Z/EncoreObjC.podspec.json` to `EncoreKit/cocoapods-specs`. A spec that is already there is never replaced.
+   `scripts/release/publish-release.sh` reads the version from the podspec, checks CI passed on HEAD (`scripts/release/check-ci-green.py`), lints, tags `vX.Y.Z`, pushes the tag, creates the GitHub Release, and commits `Specs/EncoreObjC/X.Y.Z/EncoreObjC.podspec.json` to `EncoreKit/cocoapods-specs`. A spec that is already there is never replaced.
 
 The tag push also runs `.github/workflows/release.yml`, which lints the tagged podspec.
 

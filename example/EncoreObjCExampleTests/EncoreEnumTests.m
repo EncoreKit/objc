@@ -45,6 +45,7 @@
     XCTAssertEqual(EncorePresentationKindGranted,    0);
     XCTAssertEqual(EncorePresentationKindNotGranted, 1);
     XCTAssertEqual(EncorePresentationKindError,      2);
+    XCTAssertEqual(EncorePresentationKindPendingVerification, 3);
 }
 
 - (void)testUseCaseRawValues {

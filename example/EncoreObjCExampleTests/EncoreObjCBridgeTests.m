@@ -11,20 +11,25 @@
     XCTAssertEqual([EncoreClient shared], [EncoreClient shared], @"shared should be a singleton");
 }
 
+// The Swift package tests (Tests/EncoreObjCTests) check what these calls hand to
+// EncoreKit; the tests here check the Obj-C surface compiles and runs. A Swift
+// @objc method cannot raise an Obj-C exception, so these calls are made bare
+// rather than wrapped in XCTAssertNoThrow.
+
 - (void)testConfigureAndIdentifyDoNotCrash {
     EncoreOptions *opts = [[EncoreOptions alloc] init];
     opts.logLevel = EncoreLogLevelNone;
     opts.unlockMode = EncoreUnlockModeOptimistic;
 
-    XCTAssertNoThrow([[EncoreClient shared] configureWithApiKey:@"pk_test_bridge" options:opts]);
+    [[EncoreClient shared] configureWithApiKey:@"pk_test_bridge" options:opts];
 
     EncoreUserAttributes *attrs = [[EncoreUserAttributes alloc] init];
     attrs.email = @"bridge-test@encorekit.com";
     attrs.subscriptionTier = @"free";
     attrs.age = @30;
     attrs.custom = @{@"plan": @"trial"};
-    XCTAssertNoThrow([[EncoreClient shared] identifyWithUserId:@"bridge-test" attributes:attrs]);
-    XCTAssertNoThrow([[EncoreClient shared] setUserAttributes:attrs]);
+    [[EncoreClient shared] identifyWithUserId:@"bridge-test" attributes:attrs];
+    [[EncoreClient shared] setUserAttributes:attrs];
 }
 
 - (void)testConfigureAndIdentifyFromBackgroundThreadDoNotCrash {
@@ -87,15 +92,25 @@
     XCTAssertNil(r.promoOfferId);
 }
 
-- (void)testPurchaseHandlerRegistration {
-    XCTAssertNoThrow([[EncoreClient shared] onPurchaseRequest:^(EncorePurchaseRequest *request,
-                                                                void (^done)(NSError *)) {
+- (void)testPurchaseHandlerRegistrationKeepsTheBlockUncalled {
+    // Registering only stores the handler: EncoreKit calls it when the user buys,
+    // never at registration. What a call reports is checked in the Swift package
+    // tests (EncoreClientForwardingTests).
+    __block NSInteger calls = 0;
+    [[EncoreClient shared] onPurchaseRequest:^(EncorePurchaseRequest *request,
+                                               void (^done)(NSError *)) {
+        calls += 1;
         done(nil);
-    }]);
-    XCTAssertNoThrow([[EncoreClient shared] onPurchaseRequestWithResult:^(EncorePurchaseRequest *request,
-                                                                          void (^done)(EncorePurchaseOutcome, NSError *)) {
+    }];
+    [[EncoreClient shared] onPurchaseRequestWithResult:^(EncorePurchaseRequest *request,
+                                                         void (^done)(EncorePurchaseOutcome, NSError *)) {
+        calls += 1;
         done(EncorePurchaseOutcomeCancelled, nil);
-    }]);
+    }];
+    XCTestExpectation *exp = [self expectationWithDescription:@"main queue drained"];
+    dispatch_async(dispatch_get_main_queue(), ^{ [exp fulfill]; });
+    [self waitForExpectations:@[exp] timeout:2.0];
+    XCTAssertEqual(calls, 0);
 }
 
 @end

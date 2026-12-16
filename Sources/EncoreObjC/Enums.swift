@@ -76,15 +76,20 @@ public enum EncoreEntitlementUnit: Int {
     }
 }
 
-/// What a presentation came to.
+/// What a presentation came to. Only `granted` means unlock.
 @objc(EncorePresentationKind)
 public enum EncorePresentationKind: Int {
-    /// The user claimed an offer (or bought through it): unlock the reward.
-    case granted    = 0
+    /// Unlock the reward. The server verified the claim, the user bought through the
+    /// sheet, or (`EncoreUnlockModeOptimistic` only) the user claimed an offer on the device.
+    case granted             = 0
     /// Nothing to unlock: no sheet was shown, or the user closed it without claiming.
-    case notGranted = 1
+    case notGranted          = 1
     /// Something failed (network, configuration, claim error). The completion's `NSError` says what.
-    case error      = 2
+    case error               = 2
+    /// `EncoreUnlockModeStrict` only: the user claimed an offer but the server has not
+    /// verified it yet. Do not unlock. Check `-[EncoreClient isActive:scope:completion:]`
+    /// with `EncoreEntitlementScopeVerified` later to unlock once it is confirmed.
+    case pendingVerification = 3
 }
 
 /// Why a presentation ended. Values 0-9 are kept from 0.1.x; new values are appended.

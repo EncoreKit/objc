@@ -37,10 +37,7 @@ public final class EncoreClient: NSObject {
 
     /// Configures the SDK. Call once, early. Later calls are ignored by EncoreKit.
     @objc public func configure(apiKey: String, options: EncoreOptions?) {
-        let swiftOptions = Encore.Options(
-            logLevel: options?.logLevel.swift ?? .none,
-            unlock: options?.unlockMode.swift ?? .optimistic
-        )
+        let swiftOptions = Self.swiftOptions(options)
         onMain {
             if self.configuredApiKey == nil, !apiKey.isEmpty {
                 self.configuredApiKey = apiKey
@@ -51,6 +48,19 @@ public final class EncoreClient: NSObject {
                                     options: swiftOptions)
         }
     }
+
+    /// The options handed to EncoreKit for `options` (nil = defaults).
+    internal static func swiftOptions(_ options: EncoreOptions?) -> Encore.Options {
+        Encore.Options(
+            logLevel: options?.logLevel.swift ?? .none,
+            unlock: options?.unlockMode.swift ?? .optimistic
+        )
+    }
+
+    /// The unlock mode of the configure call EncoreKit kept (the first one).
+    /// Optimistic before configure. Main thread only.
+    @MainActor
+    internal var configuredUnlockMode: UnlockMode { configuredOptions.unlock }
 
     // MARK: - Identity
 
@@ -125,11 +135,7 @@ public final class EncoreClient: NSObject {
         _ handler: @escaping (EncorePurchaseRequest,
                               @escaping (NSError?) -> Void) -> Void
     ) {
-        register { request, finish in
-            handler(request) { error in
-                finish(error.map { .failure($0) } ?? .success(.purchased))
-            }
-        }
+        register(Self.purchaseHandler(errorOnly: handler))
     }
 
     /// Registers a purchase handler that reports the purchase result.
@@ -140,7 +146,25 @@ public final class EncoreClient: NSObject {
         _ handler: @escaping (EncorePurchaseRequest,
                               @escaping (EncorePurchaseOutcome, NSError?) -> Void) -> Void
     ) {
-        register { request, finish in
+        register(Self.purchaseHandler(handler))
+    }
+
+    /// Adapts an error-only Obj-C purchase block: nil = purchased, an error = throws.
+    internal static func purchaseHandler(
+        errorOnly handler: @escaping (EncorePurchaseRequest, @escaping (NSError?) -> Void) -> Void
+    ) -> ObjCPurchaseController.Handler {
+        { request, finish in
+            handler(request) { error in
+                finish(error.map { .failure($0) } ?? .success(.purchased))
+            }
+        }
+    }
+
+    /// Adapts a result-reporting Obj-C purchase block: the outcome, or an error = throws.
+    internal static func purchaseHandler(
+        _ handler: @escaping (EncorePurchaseRequest, @escaping (EncorePurchaseOutcome, NSError?) -> Void) -> Void
+    ) -> ObjCPurchaseController.Handler {
+        { request, finish in
             handler(request) { result, error in
                 finish(error.map { .failure($0) } ?? .success(result.swift))
             }
