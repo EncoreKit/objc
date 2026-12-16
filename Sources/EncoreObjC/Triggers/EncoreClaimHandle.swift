@@ -83,6 +83,8 @@ public final class EncoreClaimHandle: NSObject {
     internal let claim: EncoreClaim
     private let unlockMode: @MainActor () -> UnlockMode
     private var stateCancellable: AnyCancellable?
+    /// Bumped on every `onStateChange` set, so a call queued for an older handler is dropped.
+    private var stateGeneration = 0
 
     internal init(claim: EncoreClaim,
                   unlockMode: @escaping @MainActor () -> UnlockMode = { EncoreClient.shared.configuredUnlockMode }) {
@@ -146,10 +148,15 @@ public final class EncoreClaimHandle: NSObject {
     @objc public var onStateChange: ((EncoreClaimHandle) -> Void)? {
         didSet {
             stateCancellable = nil
+            stateGeneration += 1
             guard let handler = onStateChange else { return }
+            let generation = stateGeneration
             stateCancellable = claim.$state.removeDuplicates().sink { [weak self] _ in
                 // @Published sends before the property changes, so read the handle on the next turn.
-                DispatchQueue.main.async { if let self { handler(self) } }
+                DispatchQueue.main.async {
+                    guard let self, self.stateGeneration == generation else { return }
+                    handler(self)
+                }
             }
         }
     }

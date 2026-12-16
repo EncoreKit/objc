@@ -194,6 +194,22 @@ final class EncoreTriggerParityTests: XCTestCase {
         wait(for: [again], timeout: 0.3)
     }
 
+    func testClearedOrReplacedStateHandlerGetsNoQueuedCall() {
+        let handle = EncoreClaimHandle.claim(placement: "streak")
+        let old = expectation(description: "old handler never runs")
+        old.isInverted = true
+        let replaced = expectation(description: "replacement runs once")
+        handle.onStateChange = { _ in old.fulfill() }
+        handle.onStateChange = { _ in replaced.fulfill() }
+        wait(for: [old, replaced], timeout: 0.5)
+
+        let cleared = expectation(description: "cleared handler never runs")
+        cleared.isInverted = true
+        handle.onStateChange = { _ in cleared.fulfill() }
+        handle.onStateChange = nil
+        wait(for: [cleared], timeout: 0.5)
+    }
+
     func testBindingUnbindsOnce() {
         let handle = EncoreClaimHandle.claim(placement: "streak")
         let view = UIView(frame: CGRect(x: 0, y: 0, width: 100, height: 44))
