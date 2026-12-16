@@ -34,6 +34,7 @@ Benefits:
 | `-[EncorePlacementBuilder showWithCompletion:]` | `show(resume:)` | result always non-nil; `NSError` only when kind is error |
 | `-[EncorePlacementBuilder useCase:]` | `useCase(_:)` | returns the builder; applied at `show` |
 | `-[EncorePlacementBuilder showAndForget]` | `show(resume:)` | result ignored |
+| `-[EncorePlacementBuilder hasOffersWithCompletion:]` | `hasOffers()` | completion on the main thread; NO for reduce churn |
 | `-isActive:scope:completion:` | `isActive(_:in:) async -> Bool` | completion on main |
 | `-revokeEntitlementsWithCompletion:` | `revokeEntitlements() async throws` | NSError on failure |
 | `-onPurchaseRequest:` | `EncorePurchaseController` | `done(nil)` = purchased, `done(error)` = throws |
@@ -112,7 +113,7 @@ These Swift APIs are intentionally **Swift-only**. Consumers needing them must u
 
 - `Encore.isActivePublisher(for:in:)` — returns `AnyPublisher<Bool, Never>` (Combine). Obj-C consumers poll `isActive:scope:completion:` or subscribe to their own state.
 - `Encore.outcomes` — an `AsyncStream`. The `show` completion carries each presentation's result, but not the stream's other events: no `strictUnlockVerified` (a strict claim verified after its flow ended, possibly on a later launch) and no outcome for a presentation started outside this bridge. Obj-C apps on strict mode learn of a later verification by checking `isActive:scope:completion:` with `EncoreEntitlementScopeVerified`.
-- `PlacementBuilder` copy and appearance overrides (`headline`, `cta`, `appearance`, `moment`, ...), `prefetch`, `hasOffers` and `makeViewController`. Copy and behavior are server-controlled; add a wrapper here if a publisher needs one.
+- `PlacementBuilder` copy and appearance overrides (`headline`, `cta`, `appearance`, `moment`, ...), `prefetch` and `makeViewController`. Copy and behavior are server-controlled; add a wrapper here if a publisher needs one.
 - `setLanguage(_:)`, `setPersonalization(_:)`, `isEnabled`, `isClaimEnabled`. `EncoreUserAttributes.language` still sets the copy language.
 
 ## Evolution

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+### Added
+
+- `-[EncorePlacementBuilder hasOffersWithCompletion:]`: whether `showWithCompletion:` would find reward offers for this user now, on the main thread. It is always NO for the default reduce-churn use case, so select `EncoreUseCaseRewardUsers` first.
+
 ## 0.2.0
 
 Builds against EncoreKit 2.11.0 (was 1.4.42).

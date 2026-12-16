@@ -51,6 +51,19 @@
     XCTAssertEqual([b useCase:EncoreUseCaseRewardUsers], b, @"useCase: returns the builder for chaining");
 }
 
+// Called from a background queue; the wait covers EncoreKit's 10s config and 60s offers timeouts.
+- (void)testHasOffersFromBackgroundThreadCompletesOnMainThread {
+    XCTestExpectation *exp = [self expectationWithDescription:@"hasOffers completes"];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+        EncorePlacementBuilder *b = [[[EncoreClient shared] placement:@"unit_test_placement"] useCase:EncoreUseCaseRewardUsers];
+        [b hasOffersWithCompletion:^(BOOL available) {
+            XCTAssertTrue([NSThread isMainThread], @"completions must run on the main thread");
+            [exp fulfill];
+        }];
+    });
+    [self waitForExpectations:@[exp] timeout:90.0];
+}
+
 - (void)testIsSupportedMatchesOSVersion {
     BOOL expected = [[NSProcessInfo processInfo]
         isOperatingSystemAtLeastVersion:(NSOperatingSystemVersion){17, 0, 0}];
