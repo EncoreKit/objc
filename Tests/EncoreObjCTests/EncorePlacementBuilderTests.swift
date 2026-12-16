@@ -127,16 +127,19 @@ final class EncorePlacementBuilderTests: XCTestCase {
 
     private func hasOffers(_ builder: EncorePlacementBuilder) -> Bool? {
         let exp = expectation(description: "hasOffers completes")
+        let secondCall = expectation(description: "hasOffers completes a second time")
+        secondCall.isInverted = true
         var delivered: Bool?
         var calls = 0
         builder.hasOffers { available in
             XCTAssertTrue(Thread.isMainThread)
             calls += 1
             delivered = available
-            exp.fulfill()
+            if calls == 1 { exp.fulfill() } else { secondCall.fulfill() }
         }
         wait(for: [exp], timeout: 2)
-        XCTAssertEqual(calls, 1, "hasOffers completes exactly once")
+        // Inverted: fails if a late second completion arrives.
+        wait(for: [secondCall], timeout: 0.5)
         return delivered
     }
 
