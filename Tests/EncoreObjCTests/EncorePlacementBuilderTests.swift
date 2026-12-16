@@ -12,12 +12,20 @@ private typealias BridgeResult = EncoreObjC.EncorePresentationResult
 private final class FakePlacementBuilder: PlacementBuilderProtocol {
     let id: String
     let result: PresentationResult
+    let offersAvailable: Bool
     private(set) var receivedUseCase: UseCase?
     private(set) var showCount = 0
+    private(set) var hasOffersCount = 0
 
-    init(id: String?, result: PresentationResult) {
+    init(id: String?, result: PresentationResult, offersAvailable: Bool = false) {
         self.id = id ?? ""
         self.result = result
+        self.offersAvailable = offersAvailable
+    }
+
+    func hasOffers() async -> Bool {
+        hasOffersCount += 1
+        return offersAvailable
     }
 
     func show() async -> PresentationResult {
@@ -47,12 +55,13 @@ final class EncorePlacementBuilderTests: XCTestCase {
     /// A bridge builder whose EncoreKit builder is a fake ending in `result`.
     private func makeBuilder(id: String? = "p",
                              result: PresentationResult = .notPresented(.noOffers),
-                             unlock: UnlockMode = .optimistic) -> EncorePlacementBuilder {
+                             unlock: UnlockMode = .optimistic,
+                             offersAvailable: Bool = false) -> EncorePlacementBuilder {
         EncorePlacementBuilder(
             id: id,
             makeSwiftBuilder: { [unowned self] id in
                 self.receivedIds.append(id)
-                let fake = FakePlacementBuilder(id: id, result: result)
+                let fake = FakePlacementBuilder(id: id, result: result, offersAvailable: offersAvailable)
                 self.fakes.append(fake)
                 return fake
             },
@@ -114,6 +123,38 @@ final class EncorePlacementBuilderTests: XCTestCase {
         _ = show(makeBuilder(id: ""))
         _ = show(makeBuilder(id: nil))
         XCTAssertEqual(receivedIds, ["level_end", nil, nil])
+    }
+
+    private func hasOffers(_ builder: EncorePlacementBuilder) -> Bool? {
+        let exp = expectation(description: "hasOffers completes")
+        var delivered: Bool?
+        var calls = 0
+        builder.hasOffers { available in
+            XCTAssertTrue(Thread.isMainThread)
+            calls += 1
+            delivered = available
+            exp.fulfill()
+        }
+        wait(for: [exp], timeout: 2)
+        XCTAssertEqual(calls, 1, "hasOffers completes exactly once")
+        return delivered
+    }
+
+    func testHasOffersForwardsTheUseCaseAndEncoreKitsAnswer() {
+        for available in [true, false] {
+            fakes = []
+            XCTAssertEqual(hasOffers(makeBuilder(offersAvailable: available).useCase(.rewardUsers)), available)
+            XCTAssertEqual(fakes.count, 1)
+            XCTAssertEqual(fakes.first?.receivedUseCase, .rewardUsers)
+            XCTAssertEqual(fakes.first?.hasOffersCount, 1)
+            XCTAssertEqual(fakes.first?.showCount, 0, "hasOffers never presents")
+        }
+    }
+
+    func testHasOffersPassesThePlacementId() {
+        _ = hasOffers(makeBuilder(id: "level_end"))
+        XCTAssertEqual(receivedIds, ["level_end"])
+        XCTAssertNil(fakes.first?.receivedUseCase)
     }
 
     func testStrictShowDoesNotGrantAnUnverifiedClaim() {

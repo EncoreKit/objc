@@ -69,6 +69,17 @@ public final class EncorePlacementBuilder: NSObject {
         }
     }
 
+    /// Calls `completion` once, on the main thread, with whether `show` would find reward offers now.
+    /// Always NO for the default reduce-churn use case and on any failure, so select `EncoreUseCaseRewardUsers` first.
+    @objc(hasOffersWithCompletion:)
+    public func hasOffers(completion: @escaping (Bool) -> Void) {
+        let useCase = currentUseCase
+        Task { @MainActor in
+            let available = await self.makeBuilder(useCase).hasOffers()
+            completion(available)
+        }
+    }
+
     /// Fire-and-forget presentation. Obj-C: `[builder showAndForget];`
     @objc(showAndForget)
     public func fireAndForget() {

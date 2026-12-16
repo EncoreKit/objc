@@ -70,6 +70,12 @@ attrs.email = currentUser.email;
         }
     }];
 
+// Reward moments only: ask first, then show only when there are offers (always NO for reduce churn):
+EncorePlacementBuilder *reward = [[[EncoreClient shared] placement:@"level_end"] useCase:EncoreUseCaseRewardUsers];
+[reward hasOffersWithCompletion:^(BOOL available) {
+    if (available) { /* show your entry point, then [reward showWithCompletion:...] */ }
+}];
+
 // Check an entitlement:
 EncoreEntitlement *trial = [EncoreEntitlement freeTrialWithValue:nil unit:EncoreEntitlementUnitUnspecified];
 [[EncoreClient shared] isActive:trial scope:EncoreEntitlementScopeVerified completion:^(BOOL active) {
