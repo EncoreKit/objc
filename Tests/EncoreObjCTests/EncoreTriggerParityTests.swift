@@ -53,6 +53,13 @@ final class EncoreTriggerParityTests: XCTestCase {
         XCTAssertEqual(view.constraints.filter { $0.firstItem === view.inner || $0.secondItem === view.inner }.count, 4)
     }
 
+    func testGenericTriggerWrapsEncoreKitsTriggerView() {
+        let view = EncoreTriggerHostView(triggerId: "giftsButton", placement: "milestone_reached", useCase: .reduceChurn)
+        XCTAssertTrue(type(of: view.inner) == EncoreTriggerView.self)
+        XCTAssertEqual(view.inner.useCase, .reduceChurn)
+        XCTAssertEqual(EncoreTriggerHostView(triggerId: "claimReminder", placement: "home").inner.useCase, .rewardUsers)
+    }
+
     func testClaimReminderViewWrapsEncoreKitsView() {
         let view = EncoreClaimReminderView(placement: "home", useCase: .rewardUsers)
         XCTAssertTrue(view.inner is ClaimReminderView)

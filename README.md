@@ -81,10 +81,13 @@ EncoreAppearance *look = [EncoreAppearance new];
 look.accentColor = @"#5671FF";
 [[[[reward headline:@"7 day streak!"] cta:@"Pick a gift"] appearance:look] moment:[EncoreMoment streak:7]];
 
-// A Gifts Button whose look Encore serves (main thread):
+// A Gifts Button whose look Encore serves (main thread). The view keeps its blocks, so capture self weakly:
+__weak typeof(self) weakSelf = self;
 EncoreGiftsButtonView *gifts = [[EncoreGiftsButtonView alloc] initWithPlacement:@"streak"];
 gifts.moment = [EncoreMoment streak:7];
-gifts.onResult = ^(EncorePresentationResult *result, NSError *error) { /* unlock only on granted */ };
+gifts.onResult = ^(EncorePresentationResult *result, NSError *error) {
+    if (result.kind == EncorePresentationKindGranted) { [weakSelf unlockReward]; }
+};
 gifts.translatesAutoresizingMaskIntoConstraints = NO;
 [self.view addSubview:gifts];
 [NSLayoutConstraint activateConstraints:@[  // pin the width; the height follows the look
@@ -95,8 +98,8 @@ gifts.translatesAutoresizingMaskIntoConstraints = NO;
 
 // Or your own button: read the handle's state, draw it, and bind your view (keep both alive):
 self.claim = [EncoreClaimHandle claimWithPlacement:@"streak"];
-self.claim.onStateChange = ^(EncoreClaimHandle *h) { myButton.hidden = !h.hasOffers; };
-self.binding = [self.claim bindView:myButton handlesTap:YES];
+self.claim.onStateChange = ^(EncoreClaimHandle *h) { weakSelf.myButton.hidden = !h.hasOffers; };
+self.binding = [self.claim bindView:self.myButton handlesTap:YES];
 
 // Check an entitlement:
 EncoreEntitlement *trial = [EncoreEntitlement freeTrialWithValue:nil unit:EncoreEntitlementUnitUnspecified];

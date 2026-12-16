@@ -33,9 +33,10 @@ public final class EncoreClaimReminderInfo: NSObject {
 public final class EncorePresentOutcome: NSObject {
     /// Whether the look is on screen.
     @objc public let shown: Bool
-    /// How it showed, or `EncorePresentedModeNone`.
+    /// How it showed, or `EncorePresentedModeNone` when nothing showed or the mode is newer than this bridge.
     @objc public let mode: EncorePresentedMode
-    /// Why nothing showed, such as `"noLook"` or `"placementDay"` (the names every platform uses), or nil when shown.
+    /// Why nothing showed, such as `"noLook"` or `"placementDay"` (the names every platform uses),
+    /// `"unknown"` for an outcome newer than this bridge, or nil when shown.
     @objc public let suppressedReason: String?
 
     internal init(_ swift: PresentOutcome) {
@@ -51,7 +52,7 @@ public final class EncorePresentOutcome: NSObject {
         @unknown default:
             shown = false
             mode = .none
-            suppressedReason = nil
+            suppressedReason = "unknown"
         }
         super.init()
     }

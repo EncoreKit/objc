@@ -251,6 +251,16 @@
     }
 }
 
+- (void)testGenericTriggerInits {
+    EncoreTriggerHostView *trigger = [[EncoreTriggerHostView alloc] initWithTriggerId:@"giftsButton"
+                                                                            placement:@"milestone_reached"];
+    XCTAssertEqual(trigger.useCase, EncoreUseCaseRewardUsers);
+    EncoreTriggerHostView *churn = [[EncoreTriggerHostView alloc] initWithTriggerId:@"giftsButton"
+                                                                          placement:@"milestone_reached"
+                                                                            useCase:EncoreUseCaseReduceChurn];
+    XCTAssertEqual(churn.useCase, EncoreUseCaseReduceChurn);
+}
+
 - (void)testClaimReminderViewInits {
     EncoreClaimReminderView *reminder = [[EncoreClaimReminderView alloc] initWithPlacement:@"home"
                                                                                   useCase:EncoreUseCaseRewardUsers];

@@ -25,6 +25,19 @@ public class EncoreTriggerHostView: UIView {
         ])
     }
 
+    /// EncoreKit's generic trigger, for a trigger by its id, such as `@"giftsButton"`. Prefer the
+    /// subclasses for the Gifts Button and the Claim Reminder.
+    @objc(initWithTriggerId:placement:useCase:)
+    public convenience init(triggerId: String, placement: String, useCase: EncoreUseCase) {
+        self.init(inner: EncoreTriggerView(id: triggerId, placement: placement, useCase: useCase.swift))
+    }
+
+    /// The generic trigger for the reward users use case.
+    @objc(initWithTriggerId:placement:)
+    public convenience init(triggerId: String, placement: String) {
+        self.init(triggerId: triggerId, placement: placement, useCase: .rewardUsers)
+    }
+
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Use initWithPlacement:") }
 

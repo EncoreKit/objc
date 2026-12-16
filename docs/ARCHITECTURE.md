@@ -47,6 +47,7 @@ Benefits:
 | `-setLanguage:`, `-clearLanguage` | `setLanguage(_:)`, `clearLanguage()` | |
 | `-observeOutcomes:` | `outcomes` | `EncorePlacementOutcome` on main; call on main to subscribe at once; `cancel` the returned observer |
 | `-isActive:scope:completion:` | `isActive(_:in:) async -> Bool` | completion on main |
+| `-[EncoreTriggerHostView initWithTriggerId:placement:…]` | `EncoreTriggerView(id:placement:useCase:)` | the generic trigger by id |
 | `EncoreGiftsButtonView`, `EncoreClaimReminderView` | `GiftsButtonView`, `ClaimReminderView` | `UIView` holding EncoreKit's view pinned to its edges; main thread only |
 | `EncoreTriggerHostView` properties | `EncoreTriggerView` properties | `useCase`, `moment`, `appearance`, `icon`, `alignment`, `values`, copy, sheet copy, `onResult` (wrapped, on main); the size comes from edge pins |
 | `EncoreGiftsButtonView.autoOpen`, `hostState`, `onShowingChange` | `autoOpen`, `hostState`, `onShowingChange` | `EncoreGiftsButtonState *` from its class methods |
