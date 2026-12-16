@@ -69,9 +69,9 @@ final class EncoreParityModelTests: XCTestCase {
         XCTAssertEqual(EncoreMoment.custom("quiz", value: nil).swift, .custom("quiz", value: nil))
     }
 
-    func testPresentationOutcomeCarriesTheWrappedResult() {
-        let outcome = EncorePlacementOutcome(.presentation(placementId: "level_end", result: .notPresented(.noOffers)),
-                                             unlockMode: .optimistic)
+    func testPresentationOutcomeCarriesTheWrappedResult() throws {
+        let outcome = try XCTUnwrap(EncorePlacementOutcome(.presentation(placementId: "level_end", result: .notPresented(.noOffers)),
+                                             unlockMode: .optimistic))
         XCTAssertEqual(outcome.kind, .presentation)
         XCTAssertEqual(outcome.placementId, "level_end")
         XCTAssertEqual(outcome.result?.kind, .notGranted)
@@ -79,8 +79,8 @@ final class EncoreParityModelTests: XCTestCase {
         XCTAssertNil(outcome.transactionId)
     }
 
-    func testStrictUnlockVerifiedOutcomeCarriesTheTransaction() {
-        let outcome = EncorePlacementOutcome(.strictUnlockVerified(transactionId: "t1"), unlockMode: .strict)
+    func testStrictUnlockVerifiedOutcomeCarriesTheTransaction() throws {
+        let outcome = try XCTUnwrap(EncorePlacementOutcome(.strictUnlockVerified(transactionId: "t1"), unlockMode: .strict))
         XCTAssertEqual(outcome.kind, .strictUnlockVerified)
         XCTAssertEqual(outcome.transactionId, "t1")
         XCTAssertNil(outcome.placementId)

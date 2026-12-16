@@ -137,7 +137,7 @@ public final class EncoreClient: NSObject {
         let stream = Thread.isMainThread ? MainActor.assumeIsolated { Encore.shared.outcomes } : nil
         return EncoreOutcomeObserver(Task { @MainActor in
             for await outcome in stream ?? Encore.shared.outcomes {
-                handler(EncorePlacementOutcome(outcome, unlockMode: self.configuredUnlockMode))
+                if let bridged = EncorePlacementOutcome(outcome, unlockMode: self.configuredUnlockMode) { handler(bridged) }
             }
         })
     }

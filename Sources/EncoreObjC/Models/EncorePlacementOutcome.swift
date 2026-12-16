@@ -13,7 +13,8 @@ public final class EncorePlacementOutcome: NSObject {
     /// entitlements are refreshed: check the grant with `-[EncoreClient isActive:scope:completion:]`.
     @objc public let transactionId: String?
 
-    internal init(_ swift: PlacementOutcome, unlockMode: UnlockMode) {
+    /// Nil for a case newer than this bridge; `observeOutcomes:` skips it.
+    internal init?(_ swift: PlacementOutcome, unlockMode: UnlockMode) {
         switch swift {
         case let .presentation(placementId, result):
             kind = .presentation
@@ -25,6 +26,8 @@ public final class EncorePlacementOutcome: NSObject {
             placementId = nil
             result = nil
             self.transactionId = transactionId
+        @unknown default:
+            return nil
         }
         super.init()
     }
