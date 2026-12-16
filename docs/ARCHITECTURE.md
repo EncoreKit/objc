@@ -35,6 +35,17 @@ Benefits:
 | `-[EncorePlacementBuilder useCase:]` | `useCase(_:)` | returns the builder; applied at `show` |
 | `-[EncorePlacementBuilder showAndForget]` | `show(resume:)` | result ignored |
 | `-[EncorePlacementBuilder hasOffersWithCompletion:]` | `hasOffers()` | completion on the main thread; NO for reduce churn |
+| `-[EncorePlacementBuilder headline:]`, `subheadline:`, `cta:`, `decline:`, `badge:` | the same-named copy overrides | recorded, applied at `show` |
+| `-[EncorePlacementBuilder appearance:]` | `appearance(_:)` | `EncoreAppearance *`, read when called |
+| `-[EncorePlacementBuilder moment:]` | `moment(_:)` | `EncoreMoment *` from its class methods |
+| `-[EncorePlacementBuilder location:]`, `trigger:` | `location(_:)`, `trigger(_:)` | NS_ENUMs |
+| `-[EncorePlacementBuilder onLoadingStateChange:]` | `onLoadingStateChange(_:)` | handler on main |
+| `-[EncorePlacementBuilder prefetch]` | `prefetch()` | |
+| `-[EncorePlacementBuilder makeViewControllerWithResult:completion:]` | `makeViewController(resume:)` | controller first, then the result; both on main |
+| `isEnabled`, `isClaimEnabled` | `isEnabled`, `isClaimEnabled` | live value on main; off main, the last value set through the bridge (never blocks) |
+| `+setPersonalization:` | `Encore.setPersonalization(_:)` | |
+| `-setLanguage:`, `-clearLanguage` | `setLanguage(_:)`, `clearLanguage()` | |
+| `-observeOutcomes:` | `outcomes` | `EncorePlacementOutcome` on main; `cancel` the returned observer |
 | `-isActive:scope:completion:` | `isActive(_:in:) async -> Bool` | completion on main |
 | `-revokeEntitlementsWithCompletion:` | `revokeEntitlements() async throws` | NSError on failure |
 | `-onPurchaseRequest:` | `EncorePurchaseController` | `done(nil)` = purchased, `done(error)` = throws |
@@ -50,6 +61,9 @@ EncoreKit takes the purchase controller at `configure`. A handler registered bef
 | `EncoreUserAttributes` | `UserAttributes` (struct) | `@objc` class with nullable `NSString` properties + `custom: NSDictionary` |
 | `EncorePurchaseRequest` | `PurchaseRequest` (struct) | `@objc` class, all-`NSString` |
 | `EncoreEntitlement` | `Entitlement` (enum w/ associated values) | `@objc` class: `kind` NS_ENUM + nullable `NSNumber *value` + `unit` NS_ENUM |
+| `EncoreAppearance` | `AppearanceConfig` (struct) | `@objc` class, nullable properties; the sheet reads five colours and the sheet fonts, the rest are trigger-only; `NSNumber` for sizes, `NSValue` (UIEdgeInsets) for cap insets; sheet fonts only from `SheetAppearance` |
+| `EncoreMoment` | `Moment` (enum w/ associated values) | `@objc` class with one class method per case |
+| `EncorePlacementOutcome` | `PlacementOutcome` (enum) | `@objc` class: `kind` NS_ENUM + `placementId` / `result` or `transactionId` |
 | `EncorePresentationResult` | `PresentationResult` (enum w/ associated values) | `@objc` class: `kind` NS_ENUM + `reason` NS_ENUM + `reasonString` + `isVerified` + claimed offer's `offerId` / `campaignId` / `advertiserName` / `transactionId` |
 
 ### NS_ENUMs
@@ -65,10 +79,15 @@ EncoreKit takes the purchase controller at `configure`. A handler registered bef
 | `EncoreNotGrantedReason` | `DismissReason` + `NotPresentedReason` (rebuilt as Int raw) with `.none` sentinel |
 | `EncorePurchaseOutcome` | `EncorePurchaseResult` |
 | `EncoreUseCase` | `UseCase` |
+| `EncoreColorScheme` | `AppearanceConfig.ColorScheme` + `.unspecified` sentinel for `nil` |
+| `EncoreShadowStyle` | `EncoreShadow` + `.unspecified` sentinel for `nil` |
+| `EncorePlacementLocation` | `PlacementLocation` |
+| `EncoreTriggerStyle` | `TriggerStyle` |
+| `EncoreOutcomeKind` | `PlacementOutcome` cases |
 
 ### Presentation result mapping
 
-The mapping depends on the configured unlock mode only for an advertiser `.claimed` outcome. EncoreKit 2.11.0 reports the same `AdvertiserOutcome` in both modes, and in strict mode it stages `.claimed` before verification polls, so a sheet closed mid-poll ends on `.claimed`. The bridge reports that as `pendingVerification`, never `granted`. This keeps the claim distinct from both a grant and "nothing claimed", as the React Native and Flutter bridges do (they pass `advertiser.type == "claimed"` through and the app decides). Apps check `isActive:scope:completion:` with the verified scope to learn when the server confirms it.
+The mapping depends on the configured unlock mode only for an advertiser `.claimed` outcome. EncoreKit 2.11.0 reports the same `AdvertiserOutcome` in both modes, and in strict mode it stages `.claimed` before verification polls, so a sheet closed mid-poll ends on `.claimed`. The bridge reports that as `pendingVerification`, never `granted`. This keeps the claim distinct from both a grant and "nothing claimed", as the React Native and Flutter bridges do (they pass `advertiser.type == "claimed"` through and the app decides). Apps learn of a later confirmation from `observeOutcomes:` (`EncoreOutcomeKindStrictUnlockVerified`), not from `isActive:scope:completion:`, which also counts unverified claims in both scopes.
 
 `reasonString` values: `verified` and `claimed` match the advertiser stage names React Native and Flutter report (`advertiser.type`); `purchased` matches their publisher outcome; not-granted strings are the `DismissReason` and `NotPresentedReason` wire values; error strings are the error type. The React Native and Flutter bridges return the structured outcome rather than one reason string, so this single string is specific to Obj-C.
 
@@ -111,10 +130,9 @@ Obj-C usage:
 
 These Swift APIs are intentionally **Swift-only**. Consumers needing them must use `EncoreKit` directly from Swift:
 
-- `Encore.isActivePublisher(for:in:)` — returns `AnyPublisher<Bool, Never>` (Combine). Obj-C consumers poll `isActive:scope:completion:` or subscribe to their own state.
-- `Encore.outcomes` — an `AsyncStream`. The `show` completion carries each presentation's result, but not the stream's other events: no `strictUnlockVerified` (a strict claim verified after its flow ended, possibly on a later launch) and no outcome for a presentation started outside this bridge. Obj-C apps on strict mode learn of a later verification by checking `isActive:scope:completion:` with `EncoreEntitlementScopeVerified`.
-- `PlacementBuilder` copy and appearance overrides (`headline`, `cta`, `appearance`, `moment`, ...), `prefetch` and `makeViewController`. Copy and behavior are server-controlled; add a wrapper here if a publisher needs one.
-- `setLanguage(_:)`, `setPersonalization(_:)`, `isEnabled`, `isClaimEnabled`. `EncoreUserAttributes.language` still sets the copy language.
+- `Encore.isActivePublisher(for:in:)`: returns `AnyPublisher<Bool, Never>` (Combine). Obj-C consumers call `isActive:scope:completion:` when they need the current value.
+- `PlacementBuilder.publisherReward(_:)` and `Encore.publisherRewardPolicy`: reward for trying is limited to a few publishers, so it is not offered to Obj-C apps.
+- `SheetAppearance.components` (per-component sheet styles): the publisher portal's Style editor sets them.
 
 ## Evolution
 

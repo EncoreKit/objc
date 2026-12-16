@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.2
+
+### Added
+
+- Builder parity with EncoreKit 2.11.0 on `EncorePlacementBuilder`: `headline:`, `subheadline:`, `cta:`, `decline:`, `badge:`, `appearance:` (`EncoreAppearance`), `moment:` (`EncoreMoment`), `location:`, `trigger:`, `onLoadingStateChange:`, `prefetch` and `makeViewControllerWithResult:completion:`.
+- On `EncoreClient`: `isEnabled`, `isClaimEnabled`, `+setPersonalization:`, `setLanguage:`, `clearLanguage` and `observeOutcomes:` (`EncorePlacementOutcome`, `EncoreOutcomeObserver`).
+
+### Fixed
+
+- The strict-mode advice: do not unlock on `isActive:scope:completion:`, which also counts unverified claims. `observeOutcomes:` now reports a late verification.
+- The README and runbook no longer mention `#import <EncoreObjC/EncoreObjC.h>`, which does not exist. Use `@import EncoreObjC;`.
+
 ## 0.2.1
 
 ### Added

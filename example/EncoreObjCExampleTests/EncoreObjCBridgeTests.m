@@ -126,4 +126,85 @@
     XCTAssertEqual(calls, 0);
 }
 
+- (void)testBuilderSettersChainAndReturnTheBuilder {
+    EncoreAppearance *appearance = [EncoreAppearance new];
+    appearance.accentColor = @"#5671FF";
+    appearance.colorScheme = EncoreColorSchemeDark;
+    appearance.shadow = EncoreShadowStyleSoft;
+    appearance.cornerRadius = @12;
+    appearance.backgroundImageCapInsets = [NSValue valueWithUIEdgeInsets:UIEdgeInsetsMake(1, 2, 3, 4)];
+    appearance.sheetBodyFontFamily = @"Brand";
+    appearance.sheetHeadingFontFamily = @"Brand Display";
+    appearance.backgroundColor = @"#000000";
+    appearance.backgroundEndColor = @"#111111";
+    appearance.surfaceColor = @"#222222";
+    appearance.textColor = @"#FFFFFF";
+    appearance.secondaryTextColor = @"#CCCCCC";
+    appearance.trackColor = @"#333333";
+    appearance.onAccentColor = @"#FFFFFF";
+    appearance.fontFamily = @"Brand";
+    appearance.countdownFontFamily = @"Brand Mono";
+    appearance.borderWidth = @1;
+    appearance.borderColor = @"#444444";
+    appearance.backgroundImage = @"https://example.com/bg.png";
+    appearance.iconImage = @"https://example.com/icon.png";
+
+    EncorePlacementBuilder *b = [[EncoreClient shared] placement:@"unit_test_placement"];
+    XCTAssertEqual([b headline:@"H"], b);
+    XCTAssertEqual([b subheadline:@"S"], b);
+    XCTAssertEqual([b cta:@"C"], b);
+    XCTAssertEqual([b decline:@"D"], b);
+    XCTAssertEqual([b badge:@"B"], b);
+    XCTAssertEqual([b appearance:appearance], b);
+    XCTAssertEqual([b moment:[EncoreMoment streak:7]], b);
+    XCTAssertEqual([b location:EncorePlacementLocationInFlow], b);
+    XCTAssertEqual([b trigger:EncoreTriggerStyleEmbedded], b);
+    XCTAssertEqual([b onLoadingStateChange:^(BOOL loading) {}], b);
+    [b prefetch];
+}
+
+- (void)testMomentFactoriesMakeMoments {
+    NSArray<EncoreMoment *> *moments = @[
+        [EncoreMoment streak:7], [EncoreMoment milestone:3], [EncoreMoment lapseDays:14],
+        [EncoreMoment paywallAbandon:2], [EncoreMoment purchaseAmount:9.99 currency:@"EUR"],
+        [EncoreMoment action:@"photo_saved" count:@5], [EncoreMoment custom:@"quiz" value:nil],
+    ];
+    XCTAssertEqual(moments.count, 7u);
+    XCTAssertNotNil([EncoreMoment purchaseAmount:9.99 currency:nil]);
+}
+
+// Called from a background queue; the wait covers EncoreKit's 10s config and 60s offers timeouts.
+- (void)testMakeViewControllerCompletesOnMainThread {
+    XCTestExpectation *exp = [self expectationWithDescription:@"makeViewController completes"];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+        [[[EncoreClient shared] placement:@"unit_test_placement"]
+            makeViewControllerWithResult:^(EncorePresentationResult *result, NSError *error) {}
+                              completion:^(UIViewController *controller) {
+            XCTAssertTrue([NSThread isMainThread], @"completions must run on the main thread");
+            [exp fulfill];
+        }];
+    });
+    [self waitForExpectations:@[exp] timeout:90.0];
+}
+
+- (void)testClientSwitchesLanguageAndOutcomes {
+    EncoreClient *client = [EncoreClient shared];
+    client.isClaimEnabled = NO;
+    XCTAssertFalse(client.isClaimEnabled);
+    client.isClaimEnabled = YES;
+    XCTAssertTrue(client.isClaimEnabled);
+    client.isEnabled = NO;
+    XCTAssertFalse(client.isEnabled);
+    client.isEnabled = YES;
+    XCTAssertTrue(client.isEnabled);
+
+    [EncoreClient setPersonalization:YES];
+    [client setLanguage:@"fr"];
+    [client clearLanguage];
+
+    EncoreOutcomeObserver *observer = [client observeOutcomes:^(EncorePlacementOutcome *outcome) {}];
+    XCTAssertNotNil(observer);
+    [observer cancel];
+}
+
 @end

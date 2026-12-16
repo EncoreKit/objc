@@ -87,8 +87,8 @@ public enum EncorePresentationKind: Int {
     /// Something failed (network, configuration, claim error). The completion's `NSError` says what.
     case error               = 2
     /// `EncoreUnlockModeStrict` only: the user claimed an offer but the server has not
-    /// verified it yet. Do not unlock. Check `-[EncoreClient isActive:scope:completion:]`
-    /// with `EncoreEntitlementScopeVerified` later to unlock once it is confirmed.
+    /// verified it yet. Do not unlock, and do not unlock on `isActive:scope:completion:`, which also
+    /// counts unverified claims. `-[EncoreClient observeOutcomes:]` reports the verification.
     case pendingVerification = 3
 }
 
@@ -178,4 +178,85 @@ public enum EncoreUseCase: Int {
         case .rewardUsers: return .rewardUsers
         }
     }
+}
+
+/// `AppearanceConfig.ColorScheme`, with `.unspecified` for Swift `nil` (keep the served palette).
+@objc(EncoreColorScheme)
+public enum EncoreColorScheme: Int {
+    case unspecified = 0
+    case system      = 1
+    case light       = 2
+    case dark        = 3
+
+    internal var swift: AppearanceConfig.ColorScheme? {
+        switch self {
+        case .unspecified: return nil
+        case .system: return .system
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+}
+
+/// `EncoreShadow`, with `.unspecified` for Swift `nil` (keep the served shadow).
+@objc(EncoreShadowStyle)
+public enum EncoreShadowStyle: Int {
+    case unspecified = 0
+    /// No shadow, even when the look draws one.
+    case flat        = 1
+    case soft        = 2
+    case strong      = 3
+
+    internal var swift: EncoreShadow? {
+        switch self {
+        case .unspecified: return nil
+        case .flat: return .flat
+        case .soft: return .soft
+        case .strong: return .strong
+        }
+    }
+}
+
+/// `PlacementLocation`: where a placement sits in your app.
+@objc(EncorePlacementLocation)
+public enum EncorePlacementLocation: Int {
+    case home         = 0
+    case settings     = 1
+    case results      = 2
+    case inFlow       = 3
+    case notification = 4
+    case email        = 5
+    case custom       = 6
+
+    internal var swift: PlacementLocation {
+        switch self {
+        case .home: return .home
+        case .settings: return .settings
+        case .results: return .results
+        case .inFlow: return .inFlow
+        case .notification: return .notification
+        case .email: return .email
+        case .custom: return .custom
+        }
+    }
+}
+
+/// `TriggerStyle`: your own launcher that opened the sheet.
+@objc(EncoreTriggerStyle)
+public enum EncoreTriggerStyle: Int {
+    /// Inside a screen, popup or sheet that shows other content.
+    case embedded   = 0
+    /// The whole UI that appears, such as a toast or a floating badge.
+    case standalone = 1
+
+    internal var swift: TriggerStyle { self == .standalone ? .standalone : .embedded }
+}
+
+/// The kind of an `EncorePlacementOutcome`.
+@objc(EncoreOutcomeKind)
+public enum EncoreOutcomeKind: Int {
+    /// A presentation flow ended. `placementId` and `result` are set.
+    case presentation         = 0
+    /// A strict-mode claim verified after its flow ended, possibly on a later launch. `transactionId` is set.
+    case strictUnlockVerified = 1
 }

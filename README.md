@@ -76,6 +76,11 @@ EncorePlacementBuilder *reward = [[[EncoreClient shared] placement:@"level_end"]
     if (available) { /* show your entry point, then [reward showWithCompletion:...] */ }
 }];
 
+// Optional: copy, brand colours and why you show offers now:
+EncoreAppearance *look = [EncoreAppearance new];
+look.accentColor = @"#5671FF";
+[[[[reward headline:@"7 day streak!"] cta:@"Pick a gift"] appearance:look] moment:[EncoreMoment streak:7]];
+
 // Check an entitlement:
 EncoreEntitlement *trial = [EncoreEntitlement freeTrialWithValue:nil unit:EncoreEntitlementUnitUnspecified];
 [[EncoreClient shared] isActive:trial scope:EncoreEntitlementScopeVerified completion:^(BOOL active) {
@@ -83,13 +88,13 @@ EncoreEntitlement *trial = [EncoreEntitlement freeTrialWithValue:nil unit:Encore
 }];
 ```
 
-Unlock only on `EncorePresentationKindGranted`. With `opts.unlockMode = EncoreUnlockModeStrict`, a claim the server has not verified yet (for example the user closed the sheet while it was verifying) comes back as `EncorePresentationKindPendingVerification`, not granted. Check `isActive:scope:completion:` with `EncoreEntitlementScopeVerified` later (for example on the next launch or screen) to unlock once it is confirmed. With the default optimistic mode, a claim on the device is granted with reason `"claimed"`.
+Unlock only on `EncorePresentationKindGranted`. With `opts.unlockMode = EncoreUnlockModeStrict`, a claim the server has not verified yet (for example the user closed the sheet while it was verifying) comes back as `EncorePresentationKindPendingVerification`, not granted. Do not unlock on `isActive:scope:completion:` either: both scopes count a claim that is not verified yet. To learn of a verification that arrives after the sheet closed, possibly on a later launch, call `observeOutcomes:` early (for example right after configure) and unlock on `EncoreOutcomeKindStrictUnlockVerified`. With the default optimistic mode, a claim on the device is granted with reason `"claimed"`.
 
-Every method can be called from any thread, and every completion runs on the main thread. With CocoaPods, `#import <EncoreObjC/EncoreObjC.h>` also works; `@import EncoreObjC;` works with both installs.
+Every method can be called from any thread, and every completion runs on the main thread. Import with `@import EncoreObjC;`, which works with both installs.
 
 ## Supported Surface
 
-See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full Swift→Obj-C mapping. Swift-only APIs (`Combine.AnyPublisher`, the `outcomes` async stream) are intentionally not exposed; callers wanting those should use [EncoreKit](https://github.com/EncoreKit/ios-sdk) directly from Swift.
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full Swift→Obj-C mapping. The few Swift-only APIs are listed there; callers wanting those should use [EncoreKit](https://github.com/EncoreKit/ios-sdk) directly from Swift.
 
 ## Compatibility
 

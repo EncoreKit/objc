@@ -92,4 +92,38 @@
     XCTAssertEqual(EncoreErrorCodeDomain,                   400);
 }
 
+- (void)testColorSchemeRawValues {
+    XCTAssertEqual(EncoreColorSchemeUnspecified, 0);
+    XCTAssertEqual(EncoreColorSchemeSystem,      1);
+    XCTAssertEqual(EncoreColorSchemeLight,       2);
+    XCTAssertEqual(EncoreColorSchemeDark,        3);
+}
+
+- (void)testShadowStyleRawValues {
+    XCTAssertEqual(EncoreShadowStyleUnspecified, 0);
+    XCTAssertEqual(EncoreShadowStyleFlat,        1);
+    XCTAssertEqual(EncoreShadowStyleSoft,        2);
+    XCTAssertEqual(EncoreShadowStyleStrong,      3);
+}
+
+- (void)testPlacementLocationRawValues {
+    XCTAssertEqual(EncorePlacementLocationHome,         0);
+    XCTAssertEqual(EncorePlacementLocationSettings,     1);
+    XCTAssertEqual(EncorePlacementLocationResults,      2);
+    XCTAssertEqual(EncorePlacementLocationInFlow,       3);
+    XCTAssertEqual(EncorePlacementLocationNotification, 4);
+    XCTAssertEqual(EncorePlacementLocationEmail,        5);
+    XCTAssertEqual(EncorePlacementLocationCustom,       6);
+}
+
+- (void)testTriggerStyleRawValues {
+    XCTAssertEqual(EncoreTriggerStyleEmbedded,   0);
+    XCTAssertEqual(EncoreTriggerStyleStandalone, 1);
+}
+
+- (void)testOutcomeKindRawValues {
+    XCTAssertEqual(EncoreOutcomeKindPresentation,         0);
+    XCTAssertEqual(EncoreOutcomeKindStrictUnlockVerified, 1);
+}
+
 @end

@@ -57,12 +57,10 @@ It is an exact pin (no `~>`), per the monorepo convention. The `scripts/release/
 When Xcode builds `EncoreObjC`, it generates `EncoreObjC-Swift.h` containing every `@objc` symbol exposed by `Sources/EncoreObjC/*.swift`. Your Obj-C code imports this via the module import:
 
 ```objc
-#import <EncoreObjC/EncoreObjC.h>
-// or
 @import EncoreObjC;
 ```
 
-The `EncoreObjC.h` umbrella header is produced by CocoaPods' `DEFINES_MODULE = YES` and re-exports the Swift-generated header via the framework's modulemap.
+There is no `EncoreObjC.h`. CocoaPods generates `EncoreObjC-umbrella.h` and a modulemap (`DEFINES_MODULE = YES`), and the module import pulls in the Swift-generated header.
 
 To inspect what's being exposed:
 
