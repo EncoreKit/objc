@@ -45,7 +45,7 @@ Benefits:
 | `isEnabled`, `isClaimEnabled` | `isEnabled`, `isClaimEnabled` | live value on main; off main, the last value set through the bridge (never blocks) |
 | `+setPersonalization:` | `Encore.setPersonalization(_:)` | |
 | `-setLanguage:`, `-clearLanguage` | `setLanguage(_:)`, `clearLanguage()` | |
-| `-observeOutcomes:` | `outcomes` | `EncorePlacementOutcome` on main; `cancel` the returned observer |
+| `-observeOutcomes:` | `outcomes` | `EncorePlacementOutcome` on main; call on main to subscribe at once; `cancel` the returned observer |
 | `-isActive:scope:completion:` | `isActive(_:in:) async -> Bool` | completion on main |
 | `-revokeEntitlementsWithCompletion:` | `revokeEntitlements() async throws` | NSError on failure |
 | `-onPurchaseRequest:` | `EncorePurchaseController` | `done(nil)` = purchased, `done(error)` = throws |
@@ -87,7 +87,7 @@ EncoreKit takes the purchase controller at `configure`. A handler registered bef
 
 ### Presentation result mapping
 
-The mapping depends on the configured unlock mode only for an advertiser `.claimed` outcome. EncoreKit 2.11.0 reports the same `AdvertiserOutcome` in both modes, and in strict mode it stages `.claimed` before verification polls, so a sheet closed mid-poll ends on `.claimed`. The bridge reports that as `pendingVerification`, never `granted`. This keeps the claim distinct from both a grant and "nothing claimed", as the React Native and Flutter bridges do (they pass `advertiser.type == "claimed"` through and the app decides). Apps learn of a later confirmation from `observeOutcomes:` (`EncoreOutcomeKindStrictUnlockVerified`), not from `isActive:scope:completion:`, which also counts unverified claims in both scopes.
+The mapping depends on the configured unlock mode only for an advertiser `.claimed` outcome. EncoreKit 2.11.0 reports the same `AdvertiserOutcome` in both modes, and in strict mode it stages `.claimed` before verification polls, so a sheet closed mid-poll ends on `.claimed`. The bridge reports that as `pendingVerification`, never `granted`. This keeps the claim distinct from both a grant and "nothing claimed", as the React Native and Flutter bridges do (they pass `advertiser.type == "claimed"` through and the app decides). Apps learn of a later confirmation from `observeOutcomes:` (`EncoreOutcomeKindStrictUnlockVerified`, sent after the entitlements are refreshed), then check the concrete grant with `isActive:scope:completion:`. `isActive` alone is not the signal, because it also counts unverified claims in both scopes.
 
 `reasonString` values: `verified` and `claimed` match the advertiser stage names React Native and Flutter report (`advertiser.type`); `purchased` matches their publisher outcome; not-granted strings are the `DismissReason` and `NotPresentedReason` wire values; error strings are the error type. The React Native and Flutter bridges return the structured outcome rather than one reason string, so this single string is specific to Obj-C.
 

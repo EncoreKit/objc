@@ -9,7 +9,8 @@ public final class EncorePlacementOutcome: NSObject {
     @objc public let placementId: String?
     /// The same result `showWithCompletion:` delivers. Set for `EncoreOutcomeKindPresentation`.
     @objc public let result: EncorePresentationResult?
-    /// The verified claim's transaction. Set for `EncoreOutcomeKindStrictUnlockVerified`.
+    /// The verified claim's transaction. Set for `EncoreOutcomeKindStrictUnlockVerified`, which means the
+    /// entitlements are refreshed: check the grant with `-[EncoreClient isActive:scope:completion:]`.
     @objc public let transactionId: String?
 
     internal init(_ swift: PlacementOutcome, unlockMode: UnlockMode) {

@@ -87,8 +87,8 @@ public enum EncorePresentationKind: Int {
     /// Something failed (network, configuration, claim error). The completion's `NSError` says what.
     case error               = 2
     /// `EncoreUnlockModeStrict` only: the user claimed an offer but the server has not
-    /// verified it yet. Do not unlock, and do not unlock on `isActive:scope:completion:`, which also
-    /// counts unverified claims. `-[EncoreClient observeOutcomes:]` reports the verification.
+    /// verified it yet. Do not unlock. `-[EncoreClient observeOutcomes:]` reports a later verification;
+    /// then check the grant with `isActive:scope:completion:` (which alone also counts unverified claims).
     case pendingVerification = 3
 }
 

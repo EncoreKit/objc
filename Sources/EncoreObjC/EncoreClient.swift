@@ -128,8 +128,9 @@ public final class EncoreClient: NSObject {
 
     /// Calls `handler` on the main thread for every outcome: each presentation's result
     /// (the same one its completion gets), and a strict-mode claim that verified after its
-    /// flow ended, possibly on a later launch. Observe early, for example after configure,
-    /// to see the late verifications. Keep the returned observer and call `cancel` to stop.
+    /// flow ended, possibly on a later launch. Call it on the main thread, early (for example after
+    /// configure): it then sees every outcome from its return. Off the main thread it starts on the
+    /// next main-thread turn and can miss an outcome sent before that. Keep the observer; `cancel` stops it.
     @objc(observeOutcomes:)
     public func observeOutcomes(_ handler: @escaping (EncorePlacementOutcome) -> Void) -> EncoreOutcomeObserver {
         // On the main thread, subscribe now, so nothing yielded before the task starts is lost.

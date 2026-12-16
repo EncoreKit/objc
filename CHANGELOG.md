@@ -9,7 +9,7 @@
 
 ### Fixed
 
-- The strict-mode advice: do not unlock on `isActive:scope:completion:`, which also counts unverified claims. `observeOutcomes:` now reports a late verification.
+- The strict-mode advice: `isActive:scope:completion:` alone also counts unverified claims. `observeOutcomes:` now reports a late verification, after which `isActive:scope:completion:` gives the concrete grant.
 - The README and runbook no longer mention `#import <EncoreObjC/EncoreObjC.h>`, which does not exist. Use `@import EncoreObjC;`.
 
 ## 0.2.1
