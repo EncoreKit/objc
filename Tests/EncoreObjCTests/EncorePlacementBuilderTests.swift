@@ -36,13 +36,34 @@ private final class FakePlacementBuilder: PlacementBuilderProtocol {
         showCount += 1
         resume(result)
     }
-    func onLoadingStateChange(_ callback: @escaping @Sendable (Bool) -> Void) -> Self { self }
+    private(set) var loadingCallback: (@Sendable (Bool) -> Void)?
+    private(set) var copy: [String: String] = [:]
+    private(set) var receivedAppearance: AppearanceConfig?
+    private(set) var receivedMoment: Moment?
+    private(set) var prefetchCount = 0
+    let controller = UIViewController()
+
+    func onLoadingStateChange(_ callback: @escaping @Sendable (Bool) -> Void) -> Self {
+        loadingCallback = callback
+        return self
+    }
     func useCase(_ useCase: UseCase) -> Self {
         receivedUseCase = useCase
         return self
     }
-    func headline(_ text: String) -> Self { self }
-    func subheadline(_ text: String) -> Self { self }
+    func headline(_ text: String) -> Self { copy["headline"] = text; return self }
+    func subheadline(_ text: String) -> Self { copy["subheadline"] = text; return self }
+    func cta(_ text: String) -> Self { copy["cta"] = text; return self }
+    func decline(_ text: String) -> Self { copy["decline"] = text; return self }
+    func badge(_ text: String) -> Self { copy["badge"] = text; return self }
+    func appearance(_ config: AppearanceConfig) -> Self { receivedAppearance = config; return self }
+    func moment(_ moment: Moment) -> Self { receivedMoment = moment; return self }
+    func prefetch() { prefetchCount += 1 }
+    func makeViewController(resume: @escaping @Sendable (PresentationResult) -> Void) async -> UIViewController? {
+        let result = self.result
+        Task { @MainActor in resume(result) }
+        return controller
+    }
 }
 
 @MainActor
@@ -201,5 +222,97 @@ final class EncorePlacementBuilderTests: XCTestCase {
         XCTAssertEqual(builder.currentUseCase, .rewardUsers)
         builder.useCase(.reduceChurn)
         XCTAssertEqual(builder.currentUseCase, .reduceChurn)
+    }
+
+    // MARK: - Builder parity
+
+    func testCopyAppearanceAndMomentReachEncoreKit() {
+        let appearance = EncoreAppearance()
+        appearance.accentColor = "#5671FF"
+        let builder = makeBuilder().useCase(.rewardUsers)
+            .headline("H").subheadline("S").cta("C").decline("D").badge("B")
+            .appearance(appearance).moment(.streak(7))
+        _ = show(builder)
+        let fake = fakes.first
+        XCTAssertEqual(fake?.copy, ["headline": "H", "subheadline": "S", "cta": "C", "decline": "D", "badge": "B"])
+        XCTAssertEqual(fake?.receivedAppearance?.accentColor, "#5671FF")
+        XCTAssertEqual(fake?.receivedMoment, .streak(7))
+    }
+
+    func testUnsetSettersLeaveEncoreKitsDefaults() {
+        _ = show(makeBuilder())
+        XCTAssertEqual(fakes.first?.copy, [:])
+        XCTAssertNil(fakes.first?.receivedAppearance)
+        XCTAssertNil(fakes.first?.receivedMoment)
+        XCTAssertNil(fakes.first?.loadingCallback)
+    }
+
+    func testLastSetterCallWins() {
+        _ = show(makeBuilder().headline("first").headline("second"))
+        XCTAssertEqual(fakes.first?.copy["headline"], "second")
+    }
+
+    func testLocationAndTriggerAreRecorded() {
+        let builder = EncorePlacementBuilder(id: "p").location(.inFlow).trigger(.standalone)
+        XCTAssertEqual(builder.currentSettings.location, .inFlow)
+        XCTAssertEqual(builder.currentSettings.trigger, .standalone)
+    }
+
+    func testEveryLocationAndTriggerStyleMaps() {
+        let locations: [(EncorePlacementLocation, PlacementLocation)] = [
+            (.home, .home), (.settings, .settings), (.results, .results), (.inFlow, .inFlow),
+            (.notification, .notification), (.email, .email), (.custom, .custom),
+        ]
+        XCTAssertEqual(locations.count, PlacementLocation.allCases.count, "bridge every PlacementLocation")
+        for (objc, swift) in locations { XCTAssertEqual(objc.swift, swift, "\(objc.rawValue)") }
+        XCTAssertEqual(TriggerStyle.allCases.count, 2, "bridge every TriggerStyle")
+        XCTAssertEqual(EncoreTriggerStyle.embedded.swift, .embedded)
+        XCTAssertEqual(EncoreTriggerStyle.standalone.swift, .standalone)
+    }
+
+    func testLoadingStateReachesTheHandlerOnMain() {
+        let exp = expectation(description: "loading handler")
+        exp.expectedFulfillmentCount = 2
+        var states: [Bool] = []
+        _ = show(makeBuilder().onLoadingStateChange { loading in
+            XCTAssertTrue(Thread.isMainThread)
+            states.append(loading)
+            exp.fulfill()
+        })
+        let callback = fakes.first?.loadingCallback
+        DispatchQueue.global().async { callback?(true); callback?(false) }
+        wait(for: [exp], timeout: 2)
+        XCTAssertEqual(states, [true, false])
+    }
+
+    func testPrefetchForwardsTheSettings() {
+        makeBuilder(id: "level_end").useCase(.rewardUsers).prefetch()
+        XCTAssertEqual(receivedIds, ["level_end"])
+        XCTAssertEqual(fakes.first?.receivedUseCase, .rewardUsers)
+        XCTAssertEqual(fakes.first?.prefetchCount, 1)
+        XCTAssertEqual(fakes.first?.showCount, 0)
+    }
+
+    func testMakeViewControllerDeliversTheControllerThenTheResult() {
+        let gotController = expectation(description: "controller")
+        let gotResult = expectation(description: "result")
+        var order: [String] = []
+        var controller: UIViewController?
+        makeBuilder(result: .notPresented(.noOffers)).makeViewController(result: { result, error in
+            XCTAssertTrue(Thread.isMainThread)
+            XCTAssertEqual(result?.kind, .notGranted)
+            XCTAssertNil(error)
+            order.append("result")
+            gotResult.fulfill()
+        }, completion: { vc in
+            XCTAssertTrue(Thread.isMainThread)
+            controller = vc
+            order.append("controller")
+            gotController.fulfill()
+        })
+        wait(for: [gotController, gotResult], timeout: 2)
+        XCTAssertTrue(controller === fakes.first?.controller)
+        XCTAssertEqual(order, ["controller", "result"])
+        XCTAssertEqual(fakes.first?.showCount, 0)
     }
 }

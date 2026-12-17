@@ -87,8 +87,8 @@ public enum EncorePresentationKind: Int {
     /// Something failed (network, configuration, claim error). The completion's `NSError` says what.
     case error               = 2
     /// `EncoreUnlockModeStrict` only: the user claimed an offer but the server has not
-    /// verified it yet. Do not unlock. Check `-[EncoreClient isActive:scope:completion:]`
-    /// with `EncoreEntitlementScopeVerified` later to unlock once it is confirmed.
+    /// verified it yet. Do not unlock. `-[EncoreClient observeOutcomes:]` reports a later verification;
+    /// then check the grant with `isActive:scope:completion:` (which alone also counts unverified claims).
     case pendingVerification = 3
 }
 
@@ -176,6 +176,178 @@ public enum EncoreUseCase: Int {
         switch self {
         case .reduceChurn: return .reduceChurn
         case .rewardUsers: return .rewardUsers
+        }
+    }
+}
+
+/// `AppearanceConfig.ColorScheme`, with `.unspecified` for Swift `nil` (keep the served palette).
+@objc(EncoreColorScheme)
+public enum EncoreColorScheme: Int {
+    case unspecified = 0
+    case system      = 1
+    case light       = 2
+    case dark        = 3
+
+    internal var swift: AppearanceConfig.ColorScheme? {
+        switch self {
+        case .unspecified: return nil
+        case .system: return .system
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+}
+
+/// `EncoreShadow`, with `.unspecified` for Swift `nil` (keep the served shadow).
+@objc(EncoreShadowStyle)
+public enum EncoreShadowStyle: Int {
+    case unspecified = 0
+    /// No shadow, even when the look draws one.
+    case flat        = 1
+    case soft        = 2
+    case strong      = 3
+
+    internal var swift: EncoreShadow? {
+        switch self {
+        case .unspecified: return nil
+        case .flat: return .flat
+        case .soft: return .soft
+        case .strong: return .strong
+        }
+    }
+}
+
+/// `PlacementLocation`: where a placement sits in your app.
+@objc(EncorePlacementLocation)
+public enum EncorePlacementLocation: Int {
+    case home         = 0
+    case settings     = 1
+    case results      = 2
+    case inFlow       = 3
+    case notification = 4
+    case email        = 5
+    case custom       = 6
+
+    internal var swift: PlacementLocation {
+        switch self {
+        case .home: return .home
+        case .settings: return .settings
+        case .results: return .results
+        case .inFlow: return .inFlow
+        case .notification: return .notification
+        case .email: return .email
+        case .custom: return .custom
+        }
+    }
+}
+
+/// `TriggerStyle`: your own launcher that opened the sheet.
+@objc(EncoreTriggerStyle)
+public enum EncoreTriggerStyle: Int {
+    /// Inside a screen, popup or sheet that shows other content.
+    case embedded   = 0
+    /// The whole UI that appears, such as a toast or a floating badge.
+    case standalone = 1
+
+    internal var swift: TriggerStyle { self == .standalone ? .standalone : .embedded }
+}
+
+/// The kind of an `EncorePlacementOutcome`.
+@objc(EncoreOutcomeKind)
+public enum EncoreOutcomeKind: Int {
+    /// A presentation flow ended. `placementId` and `result` are set.
+    case presentation         = 0
+    /// A strict-mode claim verified after its flow ended, possibly on a later launch. `transactionId` is set.
+    case strictUnlockVerified = 1
+}
+
+/// `EncoreAlignment`: where a trigger's look sits when its view is wider than the look.
+@objc(EncoreTriggerAlignment)
+public enum EncoreTriggerAlignment: Int {
+    case center   = 0
+    case leading  = 1
+    case trailing = 2
+
+    internal var swift: EncoreAlignment {
+        switch self {
+        case .center: return .center
+        case .leading: return .leading
+        case .trailing: return .trailing
+        }
+    }
+}
+
+/// `AutoOpen?`: whether a look may open the sheet by itself.
+@objc(EncoreAutoOpen)
+public enum EncoreAutoOpen: Int {
+    /// Encore decides. Swift `nil`.
+    case unspecified = 0
+    /// A look never opens the sheet by itself.
+    case off         = 1
+
+    internal var swift: AutoOpen? { self == .off ? .off : nil }
+}
+
+/// `TriggerIcon`: the icon a trigger's look draws in its gift spot.
+@objc(EncoreTriggerIcon)
+public enum EncoreTriggerIcon: Int {
+    case gift    = 0
+    case appIcon = 1
+    case none    = 2
+
+    internal var swift: TriggerIcon {
+        switch self {
+        case .gift: return .gift
+        case .appIcon: return .appIcon
+        case .none: return .none
+        }
+    }
+}
+
+/// `EncoreClaim.Target`: what the user tapped, as analytics reports it.
+@objc(EncoreClaimTarget)
+public enum EncoreClaimTarget: Int {
+    case button = 0
+    case card   = 1
+    case arrow  = 2
+
+    internal var swift: EncoreClaim.Target {
+        switch self {
+        case .button: return .button
+        case .card: return .card
+        case .arrow: return .arrow
+        }
+    }
+}
+
+/// The case of `EncoreClaim.State`: what your own view should draw.
+@objc(EncoreClaimStateKind)
+public enum EncoreClaimStateKind: Int {
+    /// Draw nothing.
+    case hidden   = 0
+    /// The sheet's offers: `offerCount` and `logoURLs` are set.
+    case gifts    = 1
+    /// An open claim the sheet still lists: `reminder` is set.
+    case reminder = 2
+    /// Thank the user after a completed claim: `offerCount` and `logoURLs` are set.
+    case thanks   = 3
+}
+
+/// `PresentedMode`: how `presentWithCompletion:` showed the look.
+@objc(EncorePresentedMode)
+public enum EncorePresentedMode: Int {
+    /// Nothing was shown.
+    case none       = 0
+    case popup      = 1
+    case halfSheet  = 2
+    case fullScreen = 3
+
+    internal init(_ swift: PresentedMode) {
+        switch swift {
+        case .popup: self = .popup
+        case .halfSheet: self = .halfSheet
+        case .fullScreen: self = .fullScreen
+        @unknown default: self = .none
         }
     }
 }

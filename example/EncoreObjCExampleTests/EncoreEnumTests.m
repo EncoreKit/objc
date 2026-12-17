@@ -92,4 +92,75 @@
     XCTAssertEqual(EncoreErrorCodeDomain,                   400);
 }
 
+- (void)testColorSchemeRawValues {
+    XCTAssertEqual(EncoreColorSchemeUnspecified, 0);
+    XCTAssertEqual(EncoreColorSchemeSystem,      1);
+    XCTAssertEqual(EncoreColorSchemeLight,       2);
+    XCTAssertEqual(EncoreColorSchemeDark,        3);
+}
+
+- (void)testShadowStyleRawValues {
+    XCTAssertEqual(EncoreShadowStyleUnspecified, 0);
+    XCTAssertEqual(EncoreShadowStyleFlat,        1);
+    XCTAssertEqual(EncoreShadowStyleSoft,        2);
+    XCTAssertEqual(EncoreShadowStyleStrong,      3);
+}
+
+- (void)testPlacementLocationRawValues {
+    XCTAssertEqual(EncorePlacementLocationHome,         0);
+    XCTAssertEqual(EncorePlacementLocationSettings,     1);
+    XCTAssertEqual(EncorePlacementLocationResults,      2);
+    XCTAssertEqual(EncorePlacementLocationInFlow,       3);
+    XCTAssertEqual(EncorePlacementLocationNotification, 4);
+    XCTAssertEqual(EncorePlacementLocationEmail,        5);
+    XCTAssertEqual(EncorePlacementLocationCustom,       6);
+}
+
+- (void)testTriggerStyleRawValues {
+    XCTAssertEqual(EncoreTriggerStyleEmbedded,   0);
+    XCTAssertEqual(EncoreTriggerStyleStandalone, 1);
+}
+
+- (void)testOutcomeKindRawValues {
+    XCTAssertEqual(EncoreOutcomeKindPresentation,         0);
+    XCTAssertEqual(EncoreOutcomeKindStrictUnlockVerified, 1);
+}
+
+- (void)testTriggerAlignmentRawValues {
+    XCTAssertEqual(EncoreTriggerAlignmentCenter,   0);
+    XCTAssertEqual(EncoreTriggerAlignmentLeading,  1);
+    XCTAssertEqual(EncoreTriggerAlignmentTrailing, 2);
+}
+
+- (void)testAutoOpenRawValues {
+    XCTAssertEqual(EncoreAutoOpenUnspecified, 0);
+    XCTAssertEqual(EncoreAutoOpenOff,         1);
+}
+
+- (void)testTriggerIconRawValues {
+    XCTAssertEqual(EncoreTriggerIconGift,    0);
+    XCTAssertEqual(EncoreTriggerIconAppIcon, 1);
+    XCTAssertEqual(EncoreTriggerIconNone,    2);
+}
+
+- (void)testClaimTargetRawValues {
+    XCTAssertEqual(EncoreClaimTargetButton, 0);
+    XCTAssertEqual(EncoreClaimTargetCard,   1);
+    XCTAssertEqual(EncoreClaimTargetArrow,  2);
+}
+
+- (void)testClaimStateKindRawValues {
+    XCTAssertEqual(EncoreClaimStateKindHidden,   0);
+    XCTAssertEqual(EncoreClaimStateKindGifts,    1);
+    XCTAssertEqual(EncoreClaimStateKindReminder, 2);
+    XCTAssertEqual(EncoreClaimStateKindThanks,   3);
+}
+
+- (void)testPresentedModeRawValues {
+    XCTAssertEqual(EncorePresentedModeNone,       0);
+    XCTAssertEqual(EncorePresentedModePopup,      1);
+    XCTAssertEqual(EncorePresentedModeHalfSheet,  2);
+    XCTAssertEqual(EncorePresentedModeFullScreen, 3);
+}
+
 @end

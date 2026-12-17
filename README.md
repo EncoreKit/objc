@@ -11,10 +11,10 @@ Objective-C overlay for the [Encore iOS SDK](https://github.com/EncoreKit/ios-sd
 
 ### Swift Package Manager
 
-In Xcode, choose **File > Add Package Dependencies...**, enter `https://github.com/EncoreKit/objc`, set the rule to **Up to Next Minor Version** from `0.2.0`, and add the **EncoreObjC** library to your app target. In a manifest:
+In Xcode, choose **File > Add Package Dependencies...**, enter `https://github.com/EncoreKit/objc`, set the rule to **Up to Next Minor Version** from `0.3.0`, and add the **EncoreObjC** library to your app target. In a manifest:
 
 ```swift
-.package(url: "https://github.com/EncoreKit/objc", .upToNextMinor(from: "0.2.0"))
+.package(url: "https://github.com/EncoreKit/objc", .upToNextMinor(from: "0.3.0"))
 ```
 
 SPM pulls EncoreKit (`EncoreKit/ios-sdk-binary`) at the exact version this bridge was built against.
@@ -24,7 +24,7 @@ SPM pulls EncoreKit (`EncoreKit/ios-sdk-binary`) at the exact version this bridg
 Add both lines to your app target in the `Podfile`:
 
 ```ruby
-pod 'EncoreObjC', '~> 0.2.0', :source => 'https://github.com/EncoreKit/cocoapods-specs.git'
+pod 'EncoreObjC', '~> 0.3.0', :source => 'https://github.com/EncoreKit/cocoapods-specs.git'
 pod 'EncoreKit', :source => 'https://github.com/EncoreKit/cocoapods-specs.git'
 ```
 
@@ -76,6 +76,31 @@ EncorePlacementBuilder *reward = [[[EncoreClient shared] placement:@"level_end"]
     if (available) { /* show your entry point, then [reward showWithCompletion:...] */ }
 }];
 
+// Optional: copy, brand colours and why you show offers now:
+EncoreAppearance *look = [EncoreAppearance new];
+look.accentColor = @"#5671FF";
+[[[[reward headline:@"7 day streak!"] cta:@"Pick a gift"] appearance:look] moment:[EncoreMoment streak:7]];
+
+// A Gifts Button whose look Encore serves (main thread). The view keeps its blocks, so capture self weakly:
+__weak typeof(self) weakSelf = self;
+EncoreGiftsButtonView *gifts = [[EncoreGiftsButtonView alloc] initWithPlacement:@"streak"];
+gifts.moment = [EncoreMoment streak:7];
+gifts.onResult = ^(EncorePresentationResult *result, NSError *error) {
+    if (result.kind == EncorePresentationKindGranted) { [weakSelf unlockReward]; }
+};
+gifts.translatesAutoresizingMaskIntoConstraints = NO;
+[self.view addSubview:gifts];
+[NSLayoutConstraint activateConstraints:@[  // pin the width; the height follows the look
+    [gifts.leadingAnchor constraintEqualToAnchor:self.view.layoutMarginsGuide.leadingAnchor],
+    [gifts.trailingAnchor constraintEqualToAnchor:self.view.layoutMarginsGuide.trailingAnchor],
+    [gifts.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+]];
+
+// Or your own button: read the handle's state, draw it, and bind your view (keep both alive):
+self.claim = [EncoreClaimHandle claimWithPlacement:@"streak"];
+self.claim.onStateChange = ^(EncoreClaimHandle *h) { weakSelf.myButton.hidden = !h.hasOffers; };
+self.binding = [self.claim bindView:self.myButton handlesTap:YES];
+
 // Check an entitlement:
 EncoreEntitlement *trial = [EncoreEntitlement freeTrialWithValue:nil unit:EncoreEntitlementUnitUnspecified];
 [[EncoreClient shared] isActive:trial scope:EncoreEntitlementScopeVerified completion:^(BOOL active) {
@@ -83,18 +108,19 @@ EncoreEntitlement *trial = [EncoreEntitlement freeTrialWithValue:nil unit:Encore
 }];
 ```
 
-Unlock only on `EncorePresentationKindGranted`. With `opts.unlockMode = EncoreUnlockModeStrict`, a claim the server has not verified yet (for example the user closed the sheet while it was verifying) comes back as `EncorePresentationKindPendingVerification`, not granted. Check `isActive:scope:completion:` with `EncoreEntitlementScopeVerified` later (for example on the next launch or screen) to unlock once it is confirmed. With the default optimistic mode, a claim on the device is granted with reason `"claimed"`.
+Unlock only on `EncorePresentationKindGranted`. With `opts.unlockMode = EncoreUnlockModeStrict`, a claim the server has not verified yet (for example the user closed the sheet while it was verifying) comes back as `EncorePresentationKindPendingVerification`, not granted. Do not unlock on `isActive:scope:completion:` alone either: both scopes count a claim that is not verified yet. To learn of a verification that arrives after the sheet closed, possibly on a later launch, call `observeOutcomes:` on the main thread early (for example right after configure). On `EncoreOutcomeKindStrictUnlockVerified`, Encore has refreshed the entitlements: call `isActive:scope:completion:` with `EncoreEntitlementScopeVerified` for the entitlement you grant, and unlock when it is active. With the default optimistic mode, a claim on the device is granted with reason `"claimed"`.
 
-Every method can be called from any thread, and every completion runs on the main thread. With CocoaPods, `#import <EncoreObjC/EncoreObjC.h>` also works; `@import EncoreObjC;` works with both installs.
+Every client and builder method can be called from any thread, and every completion runs on the main thread. The trigger views and `EncoreClaimHandle` are UIKit objects: use them on the main thread. Import with `@import EncoreObjC;`, which works with both installs.
 
 ## Supported Surface
 
-See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full Swift→Obj-C mapping. Swift-only APIs (`Combine.AnyPublisher`, the `outcomes` async stream) are intentionally not exposed; callers wanting those should use [EncoreKit](https://github.com/EncoreKit/ios-sdk) directly from Swift.
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full Swift→Obj-C mapping. The few Swift-only APIs are listed there; callers wanting those should use [EncoreKit](https://github.com/EncoreKit/ios-sdk) directly from Swift.
 
 ## Compatibility
 
 | EncoreObjC | EncoreKit | iOS |
 |:-----------|:----------|:----|
+| `0.3.x`    | `2.11.0`  | 15+ (offers on 17+) |
 | `0.2.x`    | `2.11.0`  | 15+ (offers on 17+) |
 | `0.1.x`    | `1.4.42`  | 15+ |
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0
+
+### Added
+
+- Builder parity with EncoreKit 2.11.0 on `EncorePlacementBuilder`: `headline:`, `subheadline:`, `cta:`, `decline:`, `badge:`, `appearance:` (`EncoreAppearance`), `moment:` (`EncoreMoment`), `location:`, `trigger:`, `onLoadingStateChange:`, `prefetch` and `makeViewControllerWithResult:completion:`.
+- Trigger components: `EncoreGiftsButtonView`, `EncoreClaimReminderView` and the generic `-[EncoreTriggerHostView initWithTriggerId:placement:]`, with `EncoreGiftsButtonState`, `EncoreTriggerAlignment`, `EncoreAutoOpen` and `EncoreTriggerIcon`.
+- Custom UI claim: `EncoreClaimHandle` (state, `onStateChange`, `bindView:handlesTap:`, `tapWithTarget:completion:`, `presentWithCompletion:`, `dismiss`), with `EncoreClaimReminderInfo`, `EncoreClaimBinding`, `EncorePresentOutcome`, `EncoreClaimTarget`, `EncoreClaimStateKind` and `EncorePresentedMode`.
+- On `EncoreClient`: `isEnabled`, `isClaimEnabled`, `+setPersonalization:`, `setLanguage:`, `clearLanguage` and `observeOutcomes:` (`EncorePlacementOutcome`, `EncoreOutcomeObserver`).
+
+### Fixed
+
+- The strict-mode advice: `isActive:scope:completion:` alone also counts unverified claims. `observeOutcomes:` now reports a late verification, after which `isActive:scope:completion:` gives the concrete grant.
+- The README and runbook no longer mention `#import <EncoreObjC/EncoreObjC.h>`, which does not exist. Use `@import EncoreObjC;`.
+
 ## 0.2.1
 
 ### Added

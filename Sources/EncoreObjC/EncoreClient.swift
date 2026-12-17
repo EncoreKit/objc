@@ -78,6 +78,70 @@ public final class EncoreClient: NSObject {
         onMain { Encore.shared.reset() }
     }
 
+    // MARK: - Switches
+
+    /// The last values set through the bridge, so a getter off the main thread never waits for it.
+    private let switches = Switches()
+
+    /// Turns the SDK on or off for this launch. Off: no requests, `show` completes with
+    /// reason `disabled`, and triggers draw nothing. Not saved: every launch starts on.
+    /// On the main thread the getter reads EncoreKit; off it, the last value set here.
+    @objc public var isEnabled: Bool {
+        get { switches.read(\.enabled) { Encore.shared.isEnabled } }
+        set {
+            switches.write(\.enabled, newValue)
+            onMain { Encore.shared.isEnabled = newValue }
+        }
+    }
+
+    /// Whether the claim button on offer cards can be tapped. NO greys it out, an open sheet included.
+    /// Read like `isEnabled`.
+    @objc public var isClaimEnabled: Bool {
+        get { switches.read(\.claimEnabled) { Encore.shared.isClaimEnabled } }
+        set {
+            switches.write(\.claimEnabled, newValue)
+            onMain { Encore.shared.isClaimEnabled = newValue }
+        }
+    }
+
+    /// Turns personalization off (or back on), as your app's own setting says. Saved on the device.
+    @objc(setPersonalization:)
+    public static func setPersonalization(_ enabled: Bool) {
+        onMain { Encore.setPersonalization(enabled) }
+    }
+
+    // MARK: - Language
+
+    /// Serves Encore's copy in `tag` (BCP 47, such as "pt-BR") instead of the device language.
+    /// Kept on the device until `clearLanguage`, across launches and `reset`. Call after configure.
+    @objc(setLanguage:)
+    public func setLanguage(_ tag: String) {
+        onMain { Encore.shared.setLanguage(tag) }
+    }
+
+    /// Removes a language set with `setLanguage:`, so copy follows the device language again.
+    @objc public func clearLanguage() {
+        onMain { Encore.shared.clearLanguage() }
+    }
+
+    // MARK: - Outcomes
+
+    /// Calls `handler` on the main thread for every outcome: each presentation's result
+    /// (the same one its completion gets), and a strict-mode claim that verified after its
+    /// flow ended, possibly on a later launch. Call it on the main thread, early (for example after
+    /// configure): it then sees every outcome from its return. Off the main thread it starts on the
+    /// next main-thread turn and can miss an outcome sent before that. Keep the observer; `cancel` stops it.
+    @objc(observeOutcomes:)
+    public func observeOutcomes(_ handler: @escaping (EncorePlacementOutcome) -> Void) -> EncoreOutcomeObserver {
+        // On the main thread, subscribe now, so nothing yielded before the task starts is lost.
+        let stream = Thread.isMainThread ? MainActor.assumeIsolated { Encore.shared.outcomes } : nil
+        return EncoreOutcomeObserver(Task { @MainActor in
+            for await outcome in stream ?? Encore.shared.outcomes {
+                if let bridged = EncorePlacementOutcome(outcome, unlockMode: self.configuredUnlockMode) { handler(bridged) }
+            }
+        })
+    }
+
     // MARK: - Placements
 
     /// Returns a builder for the placement `id` (`nil` for an unlabeled placement).
@@ -248,5 +312,23 @@ internal func onMain(_ work: @escaping @MainActor () -> Void) {
         MainActor.assumeIsolated { work() }
     } else {
         Task { @MainActor in work() }
+    }
+}
+
+/// The on/off switches as last set through the bridge, for getters called off the main thread.
+internal final class Switches: @unchecked Sendable {
+    struct Values { var enabled = true; var claimEnabled = true }
+    private let lock = NSLock()
+    private var values = Values()
+
+    /// `live` on the main thread, else the stored value. Never waits for the main thread.
+    func read(_ key: KeyPath<Values, Bool>, live: @MainActor () -> Bool) -> Bool {
+        if Thread.isMainThread { return MainActor.assumeIsolated { live() } }
+        lock.lock(); defer { lock.unlock() }
+        return values[keyPath: key]
+    }
+
+    func write(_ key: WritableKeyPath<Values, Bool>, _ value: Bool) {
+        lock.lock(); values[keyPath: key] = value; lock.unlock()
     }
 }
