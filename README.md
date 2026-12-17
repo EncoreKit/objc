@@ -11,10 +11,10 @@ Objective-C overlay for the [Encore iOS SDK](https://github.com/EncoreKit/ios-sd
 
 ### Swift Package Manager
 
-In Xcode, choose **File > Add Package Dependencies...**, enter `https://github.com/EncoreKit/objc`, set the rule to **Up to Next Minor Version** from `0.2.0`, and add the **EncoreObjC** library to your app target. In a manifest:
+In Xcode, choose **File > Add Package Dependencies...**, enter `https://github.com/EncoreKit/objc`, set the rule to **Up to Next Minor Version** from `0.3.0`, and add the **EncoreObjC** library to your app target. In a manifest:
 
 ```swift
-.package(url: "https://github.com/EncoreKit/objc", .upToNextMinor(from: "0.2.0"))
+.package(url: "https://github.com/EncoreKit/objc", .upToNextMinor(from: "0.3.0"))
 ```
 
 SPM pulls EncoreKit (`EncoreKit/ios-sdk-binary`) at the exact version this bridge was built against.
@@ -24,7 +24,7 @@ SPM pulls EncoreKit (`EncoreKit/ios-sdk-binary`) at the exact version this bridg
 Add both lines to your app target in the `Podfile`:
 
 ```ruby
-pod 'EncoreObjC', '~> 0.2.0', :source => 'https://github.com/EncoreKit/cocoapods-specs.git'
+pod 'EncoreObjC', '~> 0.3.0', :source => 'https://github.com/EncoreKit/cocoapods-specs.git'
 pod 'EncoreKit', :source => 'https://github.com/EncoreKit/cocoapods-specs.git'
 ```
 
@@ -120,6 +120,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full Swift→Obj-C ma
 
 | EncoreObjC | EncoreKit | iOS |
 |:-----------|:----------|:----|
+| `0.3.x`    | `2.11.0`  | 15+ (offers on 17+) |
 | `0.2.x`    | `2.11.0`  | 15+ (offers on 17+) |
 | `0.1.x`    | `1.4.42`  | 15+ |
 
