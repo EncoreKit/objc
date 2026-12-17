@@ -47,6 +47,17 @@ Benefits:
 | `-setLanguage:`, `-clearLanguage` | `setLanguage(_:)`, `clearLanguage()` | |
 | `-observeOutcomes:` | `outcomes` | `EncorePlacementOutcome` on main; call on main to subscribe at once; `cancel` the returned observer |
 | `-isActive:scope:completion:` | `isActive(_:in:) async -> Bool` | completion on main |
+| `-[EncoreTriggerHostView initWithTriggerId:placement:…]` | `EncoreTriggerView(id:placement:useCase:)` | the generic trigger by id |
+| `EncoreGiftsButtonView`, `EncoreClaimReminderView` | `GiftsButtonView`, `ClaimReminderView` | `UIView` holding EncoreKit's view pinned to its edges; main thread only |
+| `EncoreTriggerHostView` properties | `EncoreTriggerView` properties | `useCase`, `moment`, `appearance`, `icon`, `alignment`, `values`, copy, sheet copy, `onResult` (wrapped, on main); the size comes from edge pins |
+| `EncoreGiftsButtonView.autoOpen`, `hostState`, `onShowingChange` | `autoOpen`, `hostState`, `onShowingChange` | `EncoreGiftsButtonState *` from its class methods |
+| `EncoreClaimHandle` | `EncoreClaim` | `+claimWithPlacement:…` calls `Encore.claim(...)`; main thread only |
+| `stateKind`, `offerCount`, `logoURLs`, `reminder` | `state` | flattened; `EncoreClaimReminderInfo *` for a reminder |
+| `onStateChange` | `$state` | handler on main with the handle, current state first |
+| `-bindView:handlesTap:` | `bind(_:handlesTap:)` | `unbind` the returned `EncoreClaimBinding` |
+| `-tapWithTarget:completion:`, `-presentWithCompletion:` | `tap(target:)`, `present()` | completions on main; `EncorePresentOutcome *` for present |
+| `moment` | `moment(_:)` | settable property |
+| `-setVisible:`, `-dismiss`, `hasOffers`, `sheetHeadline`, `sheetSubheadline` | the same | |
 | `-revokeEntitlementsWithCompletion:` | `revokeEntitlements() async throws` | NSError on failure |
 | `-onPurchaseRequest:` | `EncorePurchaseController` | `done(nil)` = purchased, `done(error)` = throws |
 | `-onPurchaseRequestWithResult:` | `EncorePurchaseController` | reports purchased / cancelled / pending |
@@ -84,6 +95,12 @@ EncoreKit takes the purchase controller at `configure`. A handler registered bef
 | `EncorePlacementLocation` | `PlacementLocation` |
 | `EncoreTriggerStyle` | `TriggerStyle` |
 | `EncoreOutcomeKind` | `PlacementOutcome` cases |
+| `EncoreTriggerAlignment` | `EncoreAlignment` |
+| `EncoreAutoOpen` | `AutoOpen` + `.unspecified` sentinel for `nil` |
+| `EncoreTriggerIcon` | `TriggerIcon` |
+| `EncoreClaimTarget` | `EncoreClaim.Target` |
+| `EncoreClaimStateKind` | `EncoreClaim.State` cases |
+| `EncorePresentedMode` | `PresentedMode` + `.none` when nothing showed |
 
 ### Presentation result mapping
 
@@ -131,8 +148,9 @@ Obj-C usage:
 These Swift APIs are intentionally **Swift-only**. Consumers needing them must use `EncoreKit` directly from Swift:
 
 - `Encore.isActivePublisher(for:in:)`: returns `AnyPublisher<Bool, Never>` (Combine). Obj-C consumers call `isActive:scope:completion:` when they need the current value.
-- `PlacementBuilder.publisherReward(_:)` and `Encore.publisherRewardPolicy`: reward for trying is limited to a few publishers, so it is not offered to Obj-C apps.
+- `PlacementBuilder.publisherReward(_:)`, `EncoreTriggerView.publisherReward`, `EncoreClaim.publisherReward` and `Encore.publisherRewardPolicy`: reward for trying is limited to a few publishers, so it is not offered to Obj-C apps.
 - `SheetAppearance.components` (per-component sheet styles): the publisher portal's Style editor sets them.
+- The SwiftUI views (`GiftsButton`, `ClaimReminder`, `EncoreOfferRows`) and `EncoreClaim.hasOffersPublisher`: Obj-C apps use the UIKit views and `onStateChange`.
 
 ## Evolution
 
@@ -149,15 +167,13 @@ See root `README.md` → Compatibility and [`docs/runbooks/release.md`](runbooks
 ```
 Sources/EncoreObjC/
 ├── EncoreClient.swift              # @objc(EncoreClient) singleton facade
-├── EncorePlacementBuilder.swift    # holds the placement id + use case; builds Encore.placement(_:) at show
+├── EncorePlacementBuilder.swift    # records the settings; builds Encore.placement(_:) on main at show
 ├── EncoreError+Bridge.swift        # EncoreError -> NSError mapping
 ├── Enums.swift                     # NS_ENUM Int-raw mirrors
-└── Models/
-    ├── EncoreEntitlement.swift
-    ├── EncorePresentationResult.swift
-    ├── EncoreUserAttributes.swift
-    ├── EncorePurchaseRequest.swift
-    └── EncoreOptions.swift
+├── Models/                         # value-type wrappers (options, results, appearance, moment, outcomes)
+└── Triggers/
+    ├── EncoreTriggerHostView.swift # Gifts Button and Claim Reminder UIViews
+    └── EncoreClaimHandle.swift     # custom UI claim handle
 ```
 
 No other Swift files are shipped. Internal helpers (`.swift` utilities, etc.) should live in the main Swift SDK, not here.

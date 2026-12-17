@@ -5,6 +5,8 @@
 ### Added
 
 - Builder parity with EncoreKit 2.11.0 on `EncorePlacementBuilder`: `headline:`, `subheadline:`, `cta:`, `decline:`, `badge:`, `appearance:` (`EncoreAppearance`), `moment:` (`EncoreMoment`), `location:`, `trigger:`, `onLoadingStateChange:`, `prefetch` and `makeViewControllerWithResult:completion:`.
+- Trigger components: `EncoreGiftsButtonView`, `EncoreClaimReminderView` and the generic `-[EncoreTriggerHostView initWithTriggerId:placement:]`, with `EncoreGiftsButtonState`, `EncoreTriggerAlignment`, `EncoreAutoOpen` and `EncoreTriggerIcon`.
+- Custom UI claim: `EncoreClaimHandle` (state, `onStateChange`, `bindView:handlesTap:`, `tapWithTarget:completion:`, `presentWithCompletion:`, `dismiss`), with `EncoreClaimReminderInfo`, `EncoreClaimBinding`, `EncorePresentOutcome`, `EncoreClaimTarget`, `EncoreClaimStateKind` and `EncorePresentedMode`.
 - On `EncoreClient`: `isEnabled`, `isClaimEnabled`, `+setPersonalization:`, `setLanguage:`, `clearLanguage` and `observeOutcomes:` (`EncorePlacementOutcome`, `EncoreOutcomeObserver`).
 
 ### Fixed

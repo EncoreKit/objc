@@ -207,4 +207,105 @@
     [observer cancel];
 }
 
+- (void)testGiftsButtonViewSettersAndCallbacks {
+    EncoreGiftsButtonView *button = [[EncoreGiftsButtonView alloc] initWithPlacement:@"streak"];
+    XCTAssertTrue([button isKindOfClass:[UIView class]]);
+    XCTAssertEqual(button.useCase, EncoreUseCaseRewardUsers);
+    button.moment = [EncoreMoment streak:7];
+    button.appearance = [EncoreAppearance new];
+    button.autoOpen = EncoreAutoOpenOff;
+    button.icon = EncoreTriggerIconAppIcon;
+    button.alignment = EncoreTriggerAlignmentLeading;
+    button.values = @{@"minutes": @"60"};
+    button.headline = @"7 day streak!";
+    button.subheadline = @"Pick a gift";
+    button.cta = @"Open";
+    button.sheetHeadline = @"Your gift";
+    button.sheetSubheadline = @"From our partners";
+    button.hostState = [EncoreGiftsButtonState lockedCompleted:3 of:7];
+    button.hostState = [EncoreGiftsButtonState lockedWithProgress:@0.5];
+    button.hostState = EncoreGiftsButtonState.ready;
+    button.hostState = EncoreGiftsButtonState.done;
+    button.onShowingChange = ^(BOOL showing) {};
+    button.onResult = ^(EncorePresentationResult *result, NSError *error) {};
+    XCTAssertEqualObjects(button.values, @{@"minutes": @"60"});
+    XCTAssertEqualObjects(button.headline, @"7 day streak!");
+    XCTAssertEqual(button.autoOpen, EncoreAutoOpenOff);
+}
+
+- (void)testTriggerViewUseCaseAndReasonedInit {
+    EncoreGiftsButtonView *button = [[EncoreGiftsButtonView alloc] initWithPlacement:@"streak"
+                                                                            useCase:EncoreUseCaseReduceChurn];
+    XCTAssertEqual(button.useCase, EncoreUseCaseReduceChurn);
+    button.useCase = EncoreUseCaseRewardUsers;
+    XCTAssertEqual(button.useCase, EncoreUseCaseRewardUsers);
+    XCTAssertEqualObjects(button.sheetHeadline, nil);
+    button.sheetHeadline = @"Your gift";
+    XCTAssertEqualObjects(button.sheetHeadline, @"Your gift");
+}
+
+- (void)testClaimReminderInfoExposesItsFields {
+    // Encore makes it from a live claim; check the Obj-C surface it promises.
+    for (NSString *name in @[@"advertiserName", @"logoURL", @"perk", @"claimedAt", @"deadline", @"claimCount", @"transactionId"]) {
+        XCTAssertTrue([EncoreClaimReminderInfo instancesRespondToSelector:NSSelectorFromString(name)], @"%@", name);
+    }
+}
+
+- (void)testGenericTriggerInits {
+    EncoreTriggerHostView *trigger = [[EncoreTriggerHostView alloc] initWithTriggerId:@"giftsButton"
+                                                                            placement:@"milestone_reached"];
+    XCTAssertEqual(trigger.useCase, EncoreUseCaseRewardUsers);
+    EncoreTriggerHostView *churn = [[EncoreTriggerHostView alloc] initWithTriggerId:@"giftsButton"
+                                                                          placement:@"milestone_reached"
+                                                                            useCase:EncoreUseCaseReduceChurn];
+    XCTAssertEqual(churn.useCase, EncoreUseCaseReduceChurn);
+}
+
+- (void)testClaimReminderViewInits {
+    EncoreClaimReminderView *reminder = [[EncoreClaimReminderView alloc] initWithPlacement:@"home"
+                                                                                  useCase:EncoreUseCaseRewardUsers];
+    XCTAssertTrue([reminder isKindOfClass:[EncoreTriggerHostView class]]);
+    XCTAssertNotNil([[EncoreClaimReminderView alloc] initWithPlacement:@"home"]);
+}
+
+- (void)testClaimHandleSurface {
+    EncoreClaimHandle *handle = [EncoreClaimHandle claimWithPlacement:@"streak"
+                                                              useCase:EncoreUseCaseRewardUsers
+                                                             autoOpen:EncoreAutoOpenUnspecified];
+    XCTAssertEqual(handle.stateKind, EncoreClaimStateKindHidden);
+    XCTAssertFalse(handle.hasOffers);
+    XCTAssertEqual(handle.offerCount, 0);
+    XCTAssertEqual(handle.logoURLs.count, 0u);
+    XCTAssertNil(handle.reminder);
+    handle.moment = [EncoreMoment milestone:3];
+    handle.sheetHeadline = @"Your gift";
+    handle.sheetSubheadline = @"From our partners";
+    handle.onResult = ^(EncorePresentationResult *result, NSError *error) {};
+    handle.onStateChange = ^(EncoreClaimHandle *h) {};
+    [handle setVisible:1.0];
+    [handle dismiss];
+
+    UIView *myButton = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 44)];
+    EncoreClaimBinding *binding = [handle bindView:myButton handlesTap:YES];
+    [binding unbind];
+
+    XCTestExpectation *tapped = [self expectationWithDescription:@"tap completes"];
+    [handle tapWithTarget:EncoreClaimTargetButton completion:^(EncorePresentationResult *result, NSError *error) {
+        XCTAssertTrue([NSThread isMainThread]);
+        XCTAssertEqual(result.kind, EncorePresentationKindNotGranted);
+        [tapped fulfill];
+    }];
+    XCTestExpectation *presented = [self expectationWithDescription:@"present completes"];
+    [handle presentWithCompletion:^(EncorePresentOutcome *outcome) {
+        XCTAssertTrue([NSThread isMainThread]);
+        XCTAssertFalse(outcome.shown);
+        XCTAssertEqual(outcome.mode, EncorePresentedModeNone);
+        NSArray<NSString *> *expected = @[@"noLook", @"unavailable", @"unsupportedOS", @"disabled", @"background", @"sheetUp"];
+        XCTAssertTrue([expected containsObject:outcome.suppressedReason], @"%@", outcome.suppressedReason);
+        [presented fulfill];
+    }];
+    [self waitForExpectations:@[tapped, presented] timeout:90.0];
+    XCTAssertNotNil([EncoreClaimHandle claimWithPlacement:@"streak"]);
+}
+
 @end

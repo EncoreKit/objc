@@ -260,3 +260,94 @@ public enum EncoreOutcomeKind: Int {
     /// A strict-mode claim verified after its flow ended, possibly on a later launch. `transactionId` is set.
     case strictUnlockVerified = 1
 }
+
+/// `EncoreAlignment`: where a trigger's look sits when its view is wider than the look.
+@objc(EncoreTriggerAlignment)
+public enum EncoreTriggerAlignment: Int {
+    case center   = 0
+    case leading  = 1
+    case trailing = 2
+
+    internal var swift: EncoreAlignment {
+        switch self {
+        case .center: return .center
+        case .leading: return .leading
+        case .trailing: return .trailing
+        }
+    }
+}
+
+/// `AutoOpen?`: whether a look may open the sheet by itself.
+@objc(EncoreAutoOpen)
+public enum EncoreAutoOpen: Int {
+    /// Encore decides. Swift `nil`.
+    case unspecified = 0
+    /// A look never opens the sheet by itself.
+    case off         = 1
+
+    internal var swift: AutoOpen? { self == .off ? .off : nil }
+}
+
+/// `TriggerIcon`: the icon a trigger's look draws in its gift spot.
+@objc(EncoreTriggerIcon)
+public enum EncoreTriggerIcon: Int {
+    case gift    = 0
+    case appIcon = 1
+    case none    = 2
+
+    internal var swift: TriggerIcon {
+        switch self {
+        case .gift: return .gift
+        case .appIcon: return .appIcon
+        case .none: return .none
+        }
+    }
+}
+
+/// `EncoreClaim.Target`: what the user tapped, as analytics reports it.
+@objc(EncoreClaimTarget)
+public enum EncoreClaimTarget: Int {
+    case button = 0
+    case card   = 1
+    case arrow  = 2
+
+    internal var swift: EncoreClaim.Target {
+        switch self {
+        case .button: return .button
+        case .card: return .card
+        case .arrow: return .arrow
+        }
+    }
+}
+
+/// The case of `EncoreClaim.State`: what your own view should draw.
+@objc(EncoreClaimStateKind)
+public enum EncoreClaimStateKind: Int {
+    /// Draw nothing.
+    case hidden   = 0
+    /// The sheet's offers: `offerCount` and `logoURLs` are set.
+    case gifts    = 1
+    /// An open claim the sheet still lists: `reminder` is set.
+    case reminder = 2
+    /// Thank the user after a completed claim: `offerCount` and `logoURLs` are set.
+    case thanks   = 3
+}
+
+/// `PresentedMode`: how `presentWithCompletion:` showed the look.
+@objc(EncorePresentedMode)
+public enum EncorePresentedMode: Int {
+    /// Nothing was shown.
+    case none       = 0
+    case popup      = 1
+    case halfSheet  = 2
+    case fullScreen = 3
+
+    internal init(_ swift: PresentedMode) {
+        switch swift {
+        case .popup: self = .popup
+        case .halfSheet: self = .halfSheet
+        case .fullScreen: self = .fullScreen
+        @unknown default: self = .none
+        }
+    }
+}
