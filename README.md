@@ -54,10 +54,9 @@ EncoreOptions *opts = [EncoreOptions new];
 opts.logLevel = EncoreLogLevelInfo;
 [[EncoreClient shared] configureWithApiKey:@"pk_live_…" options:opts];
 
-// After auth:
-EncoreUserAttributes *attrs = [EncoreUserAttributes new];
-attrs.email = currentUser.email;
-[[EncoreClient shared] identifyWithUserId:currentUser.id attributes:attrs];
+// After auth, with your app's stable user id (no login? a per-install UUID you keep in the Keychain).
+// Pass attributes:nil: no email or other personal attributes (see below).
+[[EncoreClient shared] identifyWithUserId:currentUser.id attributes:nil];
 
 // Show a placement (add `useCase:EncoreUseCaseRewardUsers` before show for a reward moment):
 [[[EncoreClient shared] placement:@"paywall_abandon"]
@@ -109,6 +108,10 @@ EncoreEntitlement *trial = [EncoreEntitlement freeTrialWithValue:nil unit:Encore
 ```
 
 Unlock only on `EncorePresentationKindGranted`. With `opts.unlockMode = EncoreUnlockModeStrict`, a claim the server has not verified yet (for example the user closed the sheet while it was verifying) comes back as `EncorePresentationKindPendingVerification`, not granted. Do not unlock on `isActive:scope:completion:` alone either: both scopes count a claim that is not verified yet. To learn of a verification that arrives after the sheet closed, possibly on a later launch, call `observeOutcomes:` on the main thread early (for example right after configure). On `EncoreOutcomeKindStrictUnlockVerified`, Encore has refreshed the entitlements: call `isActive:scope:completion:` with `EncoreEntitlementScopeVerified` for the entitlement you grant, and unlock when it is active. With the default optimistic mode, a claim on the device is granted with reason `"claimed"`.
+
+Identify with an opaque id only. Do not send an email, name, phone number, age or other personal attribute: Encore does not store personal attributes for apps whose users may not be adults, and offers and rewards work with the id alone. Call `reset` when the user logs out.
+
+For a complete, buildable Objective-C app that follows these steps (install, configure, identify, a reward placement, reset), see [`Examples/ObjCTemplate`](Examples/ObjCTemplate).
 
 Every client and builder method can be called from any thread, and every completion runs on the main thread. The trigger views and `EncoreClaimHandle` are UIKit objects: use them on the main thread. Import with `@import EncoreObjC;`, which works with both installs.
 
