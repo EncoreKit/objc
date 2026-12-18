@@ -15,7 +15,6 @@
     [[EncoreClient shared] configureWithApiKey:@"pk_test_13l47ocax6k9uev981kq0tle" options:options];
 
     EncoreUserAttributes *attrs = [[EncoreUserAttributes alloc] init];
-    attrs.email = @"demo@encorekit.com";
     attrs.subscriptionTier = @"free";
     // Forces the post-grant purchase path to fire — SDK falls back to
     // userAttributes.iapProductId when the placement's remote config has no
