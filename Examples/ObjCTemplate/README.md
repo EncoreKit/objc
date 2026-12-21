@@ -88,12 +88,19 @@ Call it right after configure. Use **one** of these ids:
   launch while the user is still signed in. A signed-out user is not identified; Encore keeps an
   anonymous id for them.
 - **Your app has no sign-in:** a random per-install id. `+[EncoreIdentity installId]` makes one UUID
-  per install and keeps it in the Keychain (in `NSUserDefaults` if the Keychain is unavailable), so
-  the user keeps the same id across launches.
+  per install and keeps it in the Keychain, so the user keeps the same id across launches. It makes
+  a new id only when the Keychain says there is none. If the Keychain cannot be read on a launch (for
+  example a prewarm before the first unlock after a reboot), it returns `nil` and the template skips
+  identify on that launch instead of making a second id. An id that an earlier version of this
+  template kept in `NSUserDefaults` is still read, so those installs keep their id.
 
-Pass `attributes:nil`. Do not send an email, name, phone number, age, date of birth or any other
-personal attribute: Encore does not store personal attributes for apps whose users may not be
-adults, and the id alone is enough for offers and rewards to work. Never use an email as the user id.
+Pass `attributes:nil`. Do not send an email, name, phone number, date of birth or any other personal
+attribute. Encore accepts some attribute keys only from apps whose audience allows them, and the id
+alone is enough for offers and rewards to work. Never use an email as the user id.
+
+If your app is for children, note that with no age stored Encore cannot apply its under-13 and 13 to
+17 filters, so pass the user's age through `EncoreUserAttributes.age` when you know it (whole years;
+for an age band, its lowest end, for example `@13` for 13 to 17).
 
 `EncoreIdentity.m` has a `kAppHasSignIn` switch and a `currentSignedInUserId` hook for your session store.
 
@@ -108,7 +115,7 @@ if (!EncoreClient.isSupported) {
     headline:@"You hit your daily goal!"]
     showWithCompletion:^(EncorePresentationResult *result, NSError *error) {
         if (result.kind == EncorePresentationKindGranted) {
-            [self unlockReward];
+            [self unlockRewardWithTransactionId:result.transactionId];
         }
     }];
 ```
@@ -161,5 +168,5 @@ console shows what Encore is doing.
 6. **Relaunch.** In the no-sign-in setup, the install id stays the same across launches. It changes
    only when the app is deleted and the Keychain item is gone.
 
-Before you ship, make sure release builds use the `pk_live_` key and that no personal attribute is
+Before you ship, make sure release builds use the `pk_live_` key and that no email or other personal attribute is
 sent anywhere in your `identify` calls.

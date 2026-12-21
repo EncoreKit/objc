@@ -18,7 +18,12 @@ static NSString *const kInstallIdAccount = @"encore.install-id";
         }
         // Signed out: do nothing. Encore keeps an anonymous id until sign-in.
     } else {
-        [[EncoreClient shared] identifyWithUserId:[self installId] attributes:nil];
+        NSString *installId = [self installId];
+        if (installId.length > 0) {
+            [[EncoreClient shared] identifyWithUserId:installId attributes:nil];
+        }
+        // nil: the Keychain could not be read on this launch (for example a prewarm before the
+        // first unlock after a reboot). Skip identify; the next launch reads the same id again.
     }
 }
 
@@ -27,6 +32,7 @@ static NSString *const kInstallIdAccount = @"encore.install-id";
         return;   // Encore ignores an empty id; never fall back to an email.
     }
     // attributes:nil on purpose. Do not build an EncoreUserAttributes with email or other personal fields.
+    // Children's app that knows the user's age? See "3. Identify" in the README.
     [[EncoreClient shared] identifyWithUserId:appUserId attributes:nil];
 }
 
@@ -43,21 +49,26 @@ static NSString *const kInstallIdAccount = @"encore.install-id";
 
 #pragma mark - Per-install id
 
-+ (NSString *)installId {
-    NSString *existing = [self keychainInstallId];
++ (nullable NSString *)installId {
+    OSStatus status = errSecSuccess;
+    NSString *existing = [self keychainInstallIdWithStatus:&status];
     if (existing.length > 0) {
         return existing;
     }
-    // Keychain unavailable (rare): keep the id in NSUserDefaults so it is still stable.
-    NSString *fallback = [NSUserDefaults.standardUserDefaults stringForKey:kInstallIdAccount];
-    if (fallback.length > 0) {
-        return fallback;
+    if (status != errSecItemNotFound) {
+        // The Keychain could not be read (for example errSecInteractionNotAllowed before the first
+        // unlock after a reboot). The id may well exist, so never make a new one here.
+        return nil;
+    }
+    // No Keychain id yet. Earlier versions of this template kept the id in NSUserDefaults when the
+    // Keychain refused it; keep using that id so those installs stay the same user.
+    NSString *legacy = [NSUserDefaults.standardUserDefaults stringForKey:kInstallIdAccount];
+    if (legacy.length > 0) {
+        return legacy;
     }
     NSString *fresh = [NSUUID UUID].UUIDString;
-    if (![self storeKeychainInstallId:fresh]) {
-        [NSUserDefaults.standardUserDefaults setObject:fresh forKey:kInstallIdAccount];
-    }
-    return fresh;
+    // Use the new id only once it is stored, so the next launch reads the same one.
+    return [self storeKeychainInstallId:fresh] ? fresh : nil;
 }
 
 + (NSDictionary *)keychainQuery {
@@ -68,12 +79,17 @@ static NSString *const kInstallIdAccount = @"encore.install-id";
     };
 }
 
-+ (nullable NSString *)keychainInstallId {
+/// Only errSecItemNotFound in `status` means "no id yet". Any other failure means "unknown right now".
++ (nullable NSString *)keychainInstallIdWithStatus:(OSStatus *)status {
     NSMutableDictionary *query = [[self keychainQuery] mutableCopy];
     query[(__bridge id)kSecReturnData] = @YES;
     query[(__bridge id)kSecMatchLimit] = (__bridge id)kSecMatchLimitOne;
     CFTypeRef data = NULL;
-    if (SecItemCopyMatching((__bridge CFDictionaryRef)query, &data) != errSecSuccess || data == NULL) {
+    *status = SecItemCopyMatching((__bridge CFDictionaryRef)query, &data);
+    if (*status != errSecSuccess || data == NULL) {
+        if (data != NULL) {
+            CFRelease(data);
+        }
         return nil;
     }
     NSData *bytes = (__bridge_transfer NSData *)data;
