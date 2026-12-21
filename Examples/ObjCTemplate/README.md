@@ -10,7 +10,7 @@ Built on **EncoreObjC 0.3.0** (which pulls EncoreKit 2.11.0). Minimum deployment
 |:-----|:--------------|
 | `ObjCTemplate/AppDelegate.m` | Step 2: configure with a test or live key |
 | `ObjCTemplate/EncoreIdentity.m` | Step 3: identify with a stable id; step 5: reset on logout |
-| `ObjCTemplate/DailyGoalViewController.m` | Step 4: the `daily_goal_completed` placement; step 5: the logout button |
+| `ObjCTemplate/DailyGoalViewController.m` | Step 4: the `daily_goal_completed` placement; step 5: the logout button (shown only with sign-in) |
 
 Open `ObjCTemplate.xcodeproj` and run it on a simulator, or build from the command line:
 
@@ -164,7 +164,9 @@ console shows what Encore is doing.
    `reward unlocked` log line. To repeat the cycle for the same user, call
    `-[EncoreClient revokeEntitlementsWithCompletion:]` in a debug build.
 4. **Older iOS.** Run on an iOS 15 or 16 simulator and tap the button. Nothing appears and nothing breaks.
-5. **Log out.** Tap *Log out*, then complete the goal again. Encore treats this as a new anonymous user.
+5. **Log out (sign-in setup only).** Set `kAppHasSignIn` to `YES`, tap *Log out*, then complete the goal
+   again. Encore treats this as a new anonymous user. In the no-sign-in setup there is no *Log out*
+   button, because those apps never call `reset`.
 6. **Relaunch.** In the no-sign-in setup, the install id stays the same across launches. It changes
    only when the app is deleted and the Keychain item is gone.
 

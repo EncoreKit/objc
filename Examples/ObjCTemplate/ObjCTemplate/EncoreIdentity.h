@@ -8,6 +8,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// or a date of birth. A children's app may pass the user's age; see the README.
 @interface EncoreIdentity : NSObject
 
+/// The `kAppHasSignIn` switch in EncoreIdentity.m. Only an app with sign-in logs out and calls `reset`.
++ (BOOL)appHasSignIn;
+
 /// Call once at launch, right after configure.
 /// - App with sign-in: identifies the signed-in user, if there is one. A signed-out user stays anonymous.
 /// - App without sign-in: identifies this install with `installId`, and skips identify on a launch

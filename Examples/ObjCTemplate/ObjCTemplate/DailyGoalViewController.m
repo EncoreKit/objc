@@ -13,11 +13,17 @@
     [complete setTitle:@"Complete today's goal" forState:UIControlStateNormal];
     [complete addTarget:self action:@selector(dailyGoalCompleted) forControlEvents:UIControlEventTouchUpInside];
 
-    UIButton *logOut = [UIButton buttonWithType:UIButtonTypeSystem];
-    [logOut setTitle:@"Log out" forState:UIControlStateNormal];
-    [logOut addTarget:self action:@selector(logOutTapped) forControlEvents:UIControlEventTouchUpInside];
+    NSMutableArray<UIView *> *buttons = [NSMutableArray arrayWithObject:complete];
+    // Only an app with sign-in has a logout. Without sign-in the install id is the user for good, so
+    // calling reset would switch to a new anonymous id until the next launch identifies the install again.
+    if ([EncoreIdentity appHasSignIn]) {
+        UIButton *logOut = [UIButton buttonWithType:UIButtonTypeSystem];
+        [logOut setTitle:@"Log out" forState:UIControlStateNormal];
+        [logOut addTarget:self action:@selector(logOutTapped) forControlEvents:UIControlEventTouchUpInside];
+        [buttons addObject:logOut];
+    }
 
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[complete, logOut]];
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:buttons];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.spacing = 24;
     stack.translatesAutoresizingMaskIntoConstraints = NO;

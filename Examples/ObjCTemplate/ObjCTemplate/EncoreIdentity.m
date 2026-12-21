@@ -10,6 +10,10 @@ static NSString *const kInstallIdAccount = @"encore.install-id";
 
 @implementation EncoreIdentity
 
++ (BOOL)appHasSignIn {
+    return kAppHasSignIn;
+}
+
 + (void)identifyAtLaunch {
     if (kAppHasSignIn) {
         NSString *userId = [self currentSignedInUserId];
