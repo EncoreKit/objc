@@ -15,7 +15,7 @@ let package = Package(
         .library(name: "EncoreObjC", targets: ["EncoreObjC"])
     ],
     dependencies: [
-        .package(url: "https://github.com/EncoreKit/ios-sdk-binary", exact: "2.11.0")
+        .package(url: "https://github.com/EncoreKit/ios-sdk-binary", exact: "2.11.1")
     ],
     targets: [
         .target(
