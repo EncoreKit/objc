@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+### Fixed
+
+- Pins EncoreKit 2.11.3 (was 2.11.0). It fixes a freeze on iOS 17.4 to 17.7 when a sheet with a full-screen design opens. No API change.
+
 ## 0.3.0
 
 ### Added
