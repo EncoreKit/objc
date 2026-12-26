@@ -11,7 +11,7 @@ EncoreObjC ships two ways from one git tag:
 |:---|:---|
 | Push access to `EncoreKit/objc` tags and `EncoreKit/cocoapods-specs` | The spec repo is written over `git@github.com:` (override with `ENCORE_SPECS_REPO`). |
 | `gh` authenticated | Creates the GitHub Release. |
-| Xcode 16 for the lint step | On Xcode 27, run with `SKIP_LINT=1` and rely on CI's lint (see `local-development.md`). The script refuses to release unless `pod lib lint` and `xcodebuild test` passed on HEAD in CI. |
+| An up-to-date Encore spec repo | Run `pod repo update encorekit-cocoapods-specs` first, or the lint cannot find the pinned EncoreKit. The script refuses to release unless `pod lib lint` and `xcodebuild test` passed on HEAD in CI. |
 
 ## Versioning
 
@@ -60,7 +60,7 @@ end
 pod install --repo-update
 ```
 
-Build the workspace (add the README's `post_install` on Xcode 27). `@import EncoreObjC;` should resolve and `[EncoreClient shared]` should be callable from any `.m` file. For SPM, add `https://github.com/EncoreKit/objc` at `X.Y.Z` to a fresh Obj-C app and build.
+Build the workspace. `@import EncoreObjC;` should resolve and `[EncoreClient shared]` should be callable from any `.m` file. For SPM, add `https://github.com/EncoreKit/objc` at `X.Y.Z` to a fresh Obj-C app and build.
 
 ## Rolling Back
 

@@ -88,8 +88,6 @@ make lint
 
 Runs `pod lib lint --allow-warnings` with `EncoreKit/cocoapods-specs` and trunk as sources, which fetches `EncoreKit` and compiles the bridge in a temp workspace. This is the same gate CI runs.
 
-On Xcode 27 and later, `pod lib lint` fails locally because the `EncoreKit` pod's iOS 14.0 floor is below Xcode's minimum (15.0), and lint cannot lift a dependency's deployment target. CI runs on `macos-15` (Xcode 16), where it passes. The example app's `post_install` lifts pod targets to 15.0, so `make test` is unaffected.
-
 ## Clean Rebuild
 
 ```bash

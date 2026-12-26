@@ -47,8 +47,7 @@ end
 Run `pod install --repo-update`. The CocoaPods trunk only has EncoreObjC up to 0.1.0, so without
 Encore's spec repo you get the old version. Once you list any `source`, CocoaPods stops adding the
 CDN for you, so keep the second line or your other pods will not resolve. EncoreObjC pins the exact
-EncoreKit it needs, so you do not list EncoreKit yourself. With Xcode 27 or later, also add the
-`post_install` block from the [main README](../../README.md#cocoapods) that lifts pod targets to iOS 15.0.
+EncoreKit it needs, so you do not list EncoreKit yourself.
 
 Import it in each Objective-C file that calls Encore:
 

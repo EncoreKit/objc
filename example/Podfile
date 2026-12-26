@@ -12,12 +12,6 @@ target 'EncoreObjCExample' do
 end
 
 post_install do |installer|
-  installer.pods_project.targets.each do |target|
-    target.build_configurations.each do |config|
-      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
-    end
-  end
-
   # Keep our xcconfigs as the base reference for the app target so
   # ENCORE_ENVIRONMENT survives across `pod install`. CocoaPods would
   # otherwise re-point baseConfigurationReference at its generated

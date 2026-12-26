@@ -157,8 +157,8 @@ public final class EncorePlacementBuilder: NSObject {
         }
     }
 
-    /// Calls `completion` once, on the main thread, with whether `show` would find reward offers now.
-    /// Always NO for the default reduce-churn use case and on any failure, so select `EncoreUseCaseRewardUsers` first.
+    /// Calls `completion` once, on the main thread, with whether to show your entry now: offers were found
+    /// for the builder's use case and nothing holds this user out. NO on any failure.
     @objc(hasOffersWithCompletion:)
     public func hasOffers(completion: @escaping (Bool) -> Void) {
         let s = currentSettings

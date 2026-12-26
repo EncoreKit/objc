@@ -49,7 +49,7 @@ gh auth status &>/dev/null \
     || { echo -e "${RED}Error: gh is not logged in (gh auth login)${NC}"; exit 1; }
 
 # CI must have passed on the exact commit being released. Always checked, and the
-# only lint and test gate when SKIP_LINT=1 (the Xcode 27 path).
+# only lint and test gate when SKIP_LINT=1.
 HEAD_SHA=$(git rev-parse HEAD)
 REQUIRED_CHECKS="pod lib lint,xcodebuild test"
 echo -e "${BLUE}Checking CI on $HEAD_SHA...${NC}"
@@ -63,7 +63,7 @@ echo -e "${YELLOW}Release EncoreObjC $TAG (EncoreKit $ENCOREKIT_PIN) from $(git 
 read -p "Proceed? (yes/no): " CONFIRM
 [[ "$CONFIRM" == "yes" ]] || { echo -e "${RED}Cancelled${NC}"; exit 1; }
 
-# Step 3: lint (needs Xcode 16; see docs/runbooks/local-development.md for Xcode 27)
+# Step 3: lint (run `pod repo update encorekit-cocoapods-specs` first if it cannot find EncoreKit)
 if [[ "${SKIP_LINT:-}" != "1" ]]; then
     echo -e "${BLUE}Step 3: pod lib lint${NC}"
     pod lib lint "$PODSPEC" --allow-warnings --sources="$LINT_SOURCES"

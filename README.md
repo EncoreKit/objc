@@ -11,10 +11,10 @@ Objective-C overlay for the [Encore iOS SDK](https://github.com/EncoreKit/ios-sd
 
 ### Swift Package Manager
 
-In Xcode, choose **File > Add Package Dependencies...**, enter `https://github.com/EncoreKit/objc`, set the rule to **Up to Next Minor Version** from `0.3.1`, and add the **EncoreObjC** library to your app target. In a manifest:
+In Xcode, choose **File > Add Package Dependencies...**, enter `https://github.com/EncoreKit/objc`, set the rule to **Up to Next Minor Version** from `0.4.0`, and add the **EncoreObjC** library to your app target. In a manifest:
 
 ```swift
-.package(url: "https://github.com/EncoreKit/objc", .upToNextMinor(from: "0.3.1"))
+.package(url: "https://github.com/EncoreKit/objc", .upToNextMinor(from: "0.4.0"))
 ```
 
 SPM pulls EncoreKit (`EncoreKit/ios-sdk-binary`) at the exact version this bridge was built against.
@@ -24,25 +24,11 @@ SPM pulls EncoreKit (`EncoreKit/ios-sdk-binary`) at the exact version this bridg
 Add both lines to your app target in the `Podfile`:
 
 ```ruby
-pod 'EncoreObjC', '~> 0.3.1', :source => 'https://github.com/EncoreKit/cocoapods-specs.git'
+pod 'EncoreObjC', '~> 0.4.0', :source => 'https://github.com/EncoreKit/cocoapods-specs.git'
 pod 'EncoreKit', :source => 'https://github.com/EncoreKit/cocoapods-specs.git'
 ```
 
 Then `pod install --repo-update`. CocoaPods trunk is read-only, so EncoreObjC and EncoreKit are published to Encore's spec repo. With `:source`, CocoaPods looks for those two pods there only; your other pods still resolve from trunk. The `EncoreKit` line has no version: EncoreObjC pins the exact one.
-
-On Xcode releases whose minimum deployment target is above iOS 14 (Xcode 27 and later), the `EncoreKit` pod target fails with "deployment target ... is set to 14.0". Lift pod targets to 15.0:
-
-```ruby
-post_install do |installer|
-  installer.pods_project.targets.each do |target|
-    target.build_configurations.each do |config|
-      if config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f < 15.0
-        config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
-      end
-    end
-  end
-end
-```
 
 ## Quick Start
 
@@ -123,6 +109,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full Swift→Obj-C ma
 
 | EncoreObjC | EncoreKit | iOS |
 |:-----------|:----------|:----|
+| `0.4.0`    | `2.12.0`  | 15+ (offers on 17+) |
 | `0.3.1`    | `2.11.3`  | 15+ (offers on 17+) |
 | `0.3.0`    | `2.11.0`  | 15+ (offers on 17+) |
 | `0.2.x`    | `2.11.0`  | 15+ (offers on 17+) |
