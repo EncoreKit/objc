@@ -34,7 +34,7 @@ Benefits:
 | `-[EncorePlacementBuilder showWithCompletion:]` | `show(resume:)` | result always non-nil; `NSError` only when kind is error |
 | `-[EncorePlacementBuilder useCase:]` | `useCase(_:)` | returns the builder; applied at `show` |
 | `-[EncorePlacementBuilder showAndForget]` | `show(resume:)` | result ignored |
-| `-[EncorePlacementBuilder hasOffersWithCompletion:]` | `hasOffers()` | completion on the main thread; NO for reduce churn |
+| `-[EncorePlacementBuilder hasOffersWithCompletion:]` | `hasOffers()` | completion on the main thread; runs `load()`, so it holds offers for `show` and logs experiment exposure as `show` does |
 | `-[EncorePlacementBuilder headline:]`, `subheadline:`, `cta:`, `decline:`, `badge:` | the same-named copy overrides | recorded, applied at `show` |
 | `-[EncorePlacementBuilder appearance:]` | `appearance(_:)` | `EncoreAppearance *`, read when called |
 | `-[EncorePlacementBuilder moment:]` | `moment(_:)` | `EncoreMoment *` from its class methods |

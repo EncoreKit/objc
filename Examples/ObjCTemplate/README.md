@@ -4,7 +4,7 @@ A small Objective-C app that shows the whole Encore integration for a reward mom
 completes their daily goal, Encore offers a gift, and the app unlocks its own reward only when
 an offer is granted. Copy the pieces you need into your app.
 
-Built on **EncoreObjC 0.3.0** (which pulls EncoreKit 2.11.0). Minimum deployment target **iOS 15.0**.
+Built on **EncoreObjC 0.4.0** (which pulls EncoreKit 2.12.0). Minimum deployment target **iOS 15.0**.
 
 | File | What it shows |
 |:-----|:--------------|
@@ -22,11 +22,11 @@ xcodebuild -project ObjCTemplate.xcodeproj -scheme ObjCTemplate \
 ## 1. Install
 
 **Swift Package Manager.** In Xcode, choose **File > Add Package Dependencies...**, enter
-`https://github.com/EncoreKit/objc`, set the rule to **Up to Next Minor Version** from `0.3.0`, and
+`https://github.com/EncoreKit/objc`, set the rule to **Up to Next Minor Version** from `0.4.0`, and
 add the **EncoreObjC** library to your app target. This template is set up that way. In a manifest:
 
 ```swift
-.package(url: "https://github.com/EncoreKit/objc", .upToNextMinor(from: "0.3.0"))
+.package(url: "https://github.com/EncoreKit/objc", .upToNextMinor(from: "0.4.0"))
 ```
 
 **CocoaPods.** Put Encore's spec repo first and the CocoaPods CDN second at the top of your `Podfile`,
@@ -40,7 +40,7 @@ platform :ios, '15.0'
 use_frameworks!
 
 target 'YourApp' do
-  pod 'EncoreObjC', '~> 0.3.0'
+  pod 'EncoreObjC', '~> 0.4.0'
 end
 ```
 

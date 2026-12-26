@@ -55,7 +55,7 @@ opts.logLevel = EncoreLogLevelInfo;
         }
     }];
 
-// Reward moments only: ask first, then show only when there are offers (always NO for reduce churn):
+// Ask first, then show your entry only when there are offers:
 EncorePlacementBuilder *reward = [[[EncoreClient shared] placement:@"level_end"] useCase:EncoreUseCaseRewardUsers];
 [reward hasOffersWithCompletion:^(BOOL available) {
     if (available) { /* show your entry point, then [reward showWithCompletion:...] */ }

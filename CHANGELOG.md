@@ -5,7 +5,7 @@
 ### Changed
 
 - Pins EncoreKit 2.12.0 (was 2.11.3). The EncoreKit pod now declares iOS 15, so CocoaPods installs on Xcode 27 need no `post_install` block.
-- `hasOffersWithCompletion:` follows EncoreKit 2.12.0: for the Reduce churn use case it now answers YES when offers exist, instead of always NO. It answers NO when the user is held out, for example in a control group.
+- `hasOffersWithCompletion:` follows EncoreKit 2.12.0: for the Reduce churn use case it now answers YES when offers exist, instead of always NO. It answers NO when the user is held out, for example in a control group. It runs EncoreKit's `load()`, so it holds the offers for `show` and logs experiment exposure as `show` does: ask when you decide to show the entry, not in a loop.
 
 ## 0.3.1
 

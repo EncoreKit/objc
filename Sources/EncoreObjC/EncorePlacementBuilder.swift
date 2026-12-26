@@ -158,7 +158,8 @@ public final class EncorePlacementBuilder: NSObject {
     }
 
     /// Calls `completion` once, on the main thread, with whether to show your entry now: offers were found
-    /// for the builder's use case and nothing holds this user out. NO on any failure.
+    /// for the builder's use case and nothing holds this user out. NO on any failure. It runs EncoreKit's `load()`,
+    /// so it holds the offers for `show` and logs experiment exposure as `show` does: ask when you decide to show.
     @objc(hasOffersWithCompletion:)
     public func hasOffers(completion: @escaping (Bool) -> Void) {
         let s = currentSettings
